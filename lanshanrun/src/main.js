@@ -61,8 +61,10 @@
 
   const map = L.map('map', { zoomControl: false }).setView(wgsToGcj(31.2747, 120.7355), 15);
 
+  // 国内直连、免密钥的高德公开瓦片：0 = 彩色标准路网（带道路/地名注记），1 = 卫星影像。
+  // 地图内部统一按 GCJ-02 显示，导出前再转回 WGS-84（见下方 gcjToWgs）。
   const tiles = [
-    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}', {
       subdomains: '1234',
       maxZoom: 18,
       attribution: '© 高德地图',

@@ -14,7 +14,7 @@
   const state = { points: [], closed: false, sport: 'running', sync: 'laps' };
   const MAX_LAPS = 100;
 
-  /* OpenStreetMap 底图与导出文件均为 WGS-84（GPS 标准），坐标一致，无需坐标系转换。下方 GCJ 互转函数仅作保留备用。 */
+  /* WGS-84（GPS 标准）与 GCJ-02（高德底图）互转。地图上按 GCJ-02 显示，导出前转回 WGS-84。 */
   const PI = Math.PI;
   const A = 6378245.0;
   const E = 0.00669342162296594323;
@@ -59,21 +59,22 @@
     return [wLat, wLng];
   }
 
-  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。OSM 底图为 WGS-84，直接定位。
+  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。传入 WGS-84，内部转 GCJ-02 显示。
   const DEFAULT_CENTER = [30.800993, 121.301856];
-  const map = L.map('map', { zoomControl: false }).setView(DEFAULT_CENTER, 15);
+  const map = L.map('map', { zoomControl: false }).setView(wgsToGcj(DEFAULT_CENTER[0], DEFAULT_CENTER[1]), 15);
 
-  // OpenStreetMap 免 Key 瓦片：0 = 标准路网（法国镜像 osmfr，主域 tile.openstreetmap.org 在国内不可达），
-  // 1 = Humanitarian 浅色层。坐标系 WGS-84。
+  // 国内直连、免密钥的高德中文瓦片：0 = 彩色标准路网（中文路名/地名），1 = 卫星影像。
+  // 地图内部统一按 GCJ-02 显示，导出前再转回 WGS-84（见下方 gcjToWgs）。
   const tiles = [
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
-      subdomains: 'abc',
-      maxZoom: 19,
-      attribution: '© OpenStreetMap contributors',
+    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}', {
+      subdomains: '1234',
+      maxZoom: 18,
+      attribution: '© 高德地图',
     }),
-    L.tileLayer('https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-      maxZoom: 20,
-      attribution: '© OpenStreetMap contributors, Tiles courtesy of HOT',
+    L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+      subdomains: '1234',
+      maxZoom: 18,
+      attribution: '© 高德地图',
     }),
   ];
   let layer = 0;
@@ -288,8 +289,9 @@
         const list = await response.json();
         if (!list.length) throw new Error('没有找到这个地点');
         const item = list[0];
-        // Nominatim 返回 WGS-84，与 OSM 底图坐标系一致，直接定位。
-        map.setView([Number(item.lat), Number(item.lon)], 15);
+        // Nominatim 返回 WGS-84，高德底图为 GCJ-02，转换后再定位。
+        const [gLat, gLng] = wgsToGcj(Number(item.lat), Number(item.lon));
+        map.setView([gLat, gLng], 15);
         $('mapLabel').textContent = item.display_name.split(',').slice(0, 2).join(' · ') || q;
         note('地点已定位，点击地图绘制');
       } finally {
@@ -306,7 +308,8 @@
 
   $('locateBtn').onclick = () => map.locate({ setView: false, maxZoom: 15 });
   map.on('locationfound', (e) => {
-    map.setView([e.latlng.lat, e.latlng.lng], 15);
+    const [lat, lng] = wgsToGcj(e.latlng.lat, e.latlng.lng);
+    map.setView([lat, lng], 15);
     note('已定位到当前位置');
   });
   map.on('locationerror', () => note('无法获取位置，请检查浏览器定位权限'));
@@ -315,9 +318,9 @@
     map.removeLayer(tiles[layer]);
     layer = 1 - layer;
     tiles[layer].addTo(map);
-    const hot = layer === 1;
-    $('mapSource').textContent = hot ? 'OSM HOT' : 'OSM';
-    note(hot ? '已切换到 HOT 浅色层' : '已切换到 OSM 标准路网');
+    const satellite = layer === 1;
+    $('mapSource').textContent = satellite ? 'AMAP SAT' : 'AMAP';
+    note(satellite ? '已切换到卫星图' : '已切换到高德路网');
   };
 
   /* ----------------------------- 文件导出 ----------------------------- */
@@ -362,7 +365,7 @@
     const settings = readSettings();
     const start = activityStart();
     const activity = F.buildActivity({
-      points: state.points.map(([lat, lng]) => [lat, lng]),
+      points: state.points.map(([lat, lng]) => gcjToWgs(lat, lng)),
       closed: state.closed,
       laps: settings.laps,
       pace: settings.pace,

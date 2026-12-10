@@ -59,7 +59,9 @@
     return [wLat, wLng];
   }
 
-  const map = L.map('map', { zoomControl: false }).setView(wgsToGcj(31.2747, 120.7355), 15);
+  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。传入 WGS-84，内部转 GCJ-02 显示。
+  const DEFAULT_CENTER = [30.800993, 121.301856];
+  const map = L.map('map', { zoomControl: false }).setView(wgsToGcj(DEFAULT_CENTER[0], DEFAULT_CENTER[1]), 15);
 
   // 国内直连、免密钥的高德公开瓦片：0 = 彩色标准路网（带道路/地名注记），1 = 卫星影像。
   // 地图内部统一按 GCJ-02 显示，导出前再转回 WGS-84（见下方 gcjToWgs）。
@@ -269,25 +271,36 @@
   });
 
   /* ----------------------------- 地点搜索 ----------------------------- */
+  // 地点搜索走高德 Web 服务（国内直连）。需在高德开放平台申请免费 Key 填入下方 AMAP_KEY；
+  // 留空时不发起请求，直接提示可在地图上点选。原先用的 photon.komoot.io 服务器在海外，国内直连超时，已弃用。
+  const AMAP_KEY = '';
   async function search() {
     const q = $('searchInput').value.trim();
     if (!q) return;
+    if (!AMAP_KEY) {
+      note('搜索未配置高德 Key，可直接在地图上点选位置');
+      return;
+    }
     note('正在搜索地点…');
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
+      const timer = setTimeout(() => controller.abort(), 6000);
       try {
         const response = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1`,
+          `https://restapi.amap.com/v3/place/text?keywords=${encodeURIComponent(q)}&offset=1&page=1&key=${AMAP_KEY}`,
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error('搜索服务暂不可用，请稍后重试');
-        const list = await response.json();
-        if (!list.features || !list.features.length) throw new Error('没有找到这个地点');
-        const item = list.features[0];
-        const [lng, lat] = item.geometry.coordinates;
-        map.setView(wgsToGcj(lat, lng), 15);
-        const label = [item.properties.name, item.properties.city || item.properties.state]
+        const data = await response.json();
+        if (data.status !== '1' || !data.pois || !data.pois.length) {
+          throw new Error(data.info || '没有找到这个地点');
+        }
+        const poi = data.pois[0];
+        const [lng, lat] = poi.location.split(',').map(Number);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error('该地点缺少坐标');
+        // 高德返回的即 GCJ-02，与底图坐标系一致，直接定位，无需再转换。
+        map.setView([lat, lng], 15);
+        const label = [poi.name, poi.cityname === poi.adname ? poi.adname : [poi.adname, poi.cityname].filter(Boolean).join('·')]
           .filter(Boolean)
           .join(' · ');
         $('mapLabel').textContent = label || q;
@@ -296,7 +309,7 @@
         clearTimeout(timer);
       }
     } catch (e) {
-      note(e.name === 'AbortError' ? '搜索超时，请在地图上直接点选' : e.message || '搜索失败，请稍后重试');
+      note(e.name === 'AbortError' ? '搜索超时，请稍后重试或在地图上直接点选' : e.message || '搜索失败，请稍后重试');
     }
   }
   $('searchBtn').onclick = search;

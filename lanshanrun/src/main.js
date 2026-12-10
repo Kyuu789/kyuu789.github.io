@@ -14,7 +14,7 @@
   const state = { points: [], closed: false, sport: 'running', sync: 'laps' };
   const MAX_LAPS = 100;
 
-  /* WGS-84（GPS 标准）与 GCJ-02（高德底图）互转。地图上按 GCJ-02 显示，导出前转回 WGS-84。 */
+  /* 谷歌底图与导出文件均为 WGS-84（GPS 标准），坐标一致，无需坐标系转换。下方 GCJ 互转函数仅作保留备用。 */
   const PI = Math.PI;
   const A = 6378245.0;
   const E = 0.00669342162296594323;
@@ -59,22 +59,21 @@
     return [wLat, wLng];
   }
 
-  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。传入 WGS-84，内部转 GCJ-02 显示。
+  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。谷歌底图为 WGS-84，直接定位。
   const DEFAULT_CENTER = [30.800993, 121.301856];
-  const map = L.map('map', { zoomControl: false }).setView(wgsToGcj(DEFAULT_CENTER[0], DEFAULT_CENTER[1]), 15);
+  const map = L.map('map', { zoomControl: false }).setView(DEFAULT_CENTER, 15);
 
-  // 国内直连、免密钥的高德公开瓦片：0 = 彩色标准路网（带道路/地名注记），1 = 卫星影像。
-  // 地图内部统一按 GCJ-02 显示，导出前再转回 WGS-84（见下方 gcjToWgs）。
+  // 谷歌公开栅格瓦片：0 = 标准路网，1 = 卫星影像。坐标系 WGS-84，点位与导出坐标一致。
   const tiles = [
-    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}', {
-      subdomains: '1234',
+    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      subdomains: '0123',
       maxZoom: 18,
-      attribution: '© 高德地图',
+      attribution: '© Google',
     }),
-    L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
-      subdomains: '1234',
+    L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+      subdomains: '0123',
       maxZoom: 18,
-      attribution: '© 高德地图',
+      attribution: '© Google',
     }),
   ];
   let layer = 0;
@@ -271,36 +270,28 @@
   });
 
   /* ----------------------------- 地点搜索 ----------------------------- */
-  // 地点搜索走高德 Web 服务（国内直连）。需在高德开放平台申请免费 Key 填入下方 AMAP_KEY；
-  // 留空时不发起请求，直接提示可在地图上点选。原先用的 photon.komoot.io 服务器在海外，国内直连超时，已弃用。
-  const AMAP_KEY = '';
+  // 免密钥的开源地理编码服务 Photon（基于 OpenStreetMap，WGS-84）。服务器在海外，需能访问外网的网络环境；
+  // 若超时可直接在地图上点选位置。
   async function search() {
     const q = $('searchInput').value.trim();
     if (!q) return;
-    if (!AMAP_KEY) {
-      note('搜索未配置高德 Key，可直接在地图上点选位置');
-      return;
-    }
     note('正在搜索地点…');
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
+      const timer = setTimeout(() => controller.abort(), 9000);
       try {
         const response = await fetch(
-          `https://restapi.amap.com/v3/place/text?keywords=${encodeURIComponent(q)}&offset=1&page=1&key=${AMAP_KEY}`,
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1`,
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error('搜索服务暂不可用，请稍后重试');
-        const data = await response.json();
-        if (data.status !== '1' || !data.pois || !data.pois.length) {
-          throw new Error(data.info || '没有找到这个地点');
-        }
-        const poi = data.pois[0];
-        const [lng, lat] = poi.location.split(',').map(Number);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error('该地点缺少坐标');
-        // 高德返回的即 GCJ-02，与底图坐标系一致，直接定位，无需再转换。
+        const list = await response.json();
+        if (!list.features || !list.features.length) throw new Error('没有找到这个地点');
+        const item = list.features[0];
+        const [lng, lat] = item.geometry.coordinates;
+        // Photon 返回 WGS-84，与谷歌底图坐标系一致，直接定位。
         map.setView([lat, lng], 15);
-        const label = [poi.name, poi.cityname === poi.adname ? poi.adname : [poi.adname, poi.cityname].filter(Boolean).join('·')]
+        const label = [item.properties.name, item.properties.city || item.properties.state]
           .filter(Boolean)
           .join(' · ');
         $('mapLabel').textContent = label || q;
@@ -309,7 +300,7 @@
         clearTimeout(timer);
       }
     } catch (e) {
-      note(e.name === 'AbortError' ? '搜索超时，请稍后重试或在地图上直接点选' : e.message || '搜索失败，请稍后重试');
+      note(e.name === 'AbortError' ? '搜索超时（海外服务），请检查网络或在地图上直接点选' : e.message || '搜索失败，请稍后重试');
     }
   }
   $('searchBtn').onclick = search;
@@ -319,8 +310,7 @@
 
   $('locateBtn').onclick = () => map.locate({ setView: false, maxZoom: 15 });
   map.on('locationfound', (e) => {
-    const [lat, lng] = wgsToGcj(e.latlng.lat, e.latlng.lng);
-    map.setView([lat, lng], 15);
+    map.setView([e.latlng.lat, e.latlng.lng], 15);
     note('已定位到当前位置');
   });
   map.on('locationerror', () => note('无法获取位置，请检查浏览器定位权限'));
@@ -330,8 +320,8 @@
     layer = 1 - layer;
     tiles[layer].addTo(map);
     const satellite = layer === 1;
-    $('mapSource').textContent = satellite ? 'AMAP SAT' : 'AMAP';
-    note(satellite ? '已切换到卫星图' : '已切换到高德路网');
+    $('mapSource').textContent = satellite ? 'GOOGLE SAT' : 'GOOGLE';
+    note(satellite ? '已切换到卫星图' : '已切换到谷歌路网');
   };
 
   /* ----------------------------- 文件导出 ----------------------------- */
@@ -376,7 +366,7 @@
     const settings = readSettings();
     const start = activityStart();
     const activity = F.buildActivity({
-      points: state.points.map(([lat, lng]) => gcjToWgs(lat, lng)),
+      points: state.points.map(([lat, lng]) => [lat, lng]),
       closed: state.closed,
       laps: settings.laps,
       pace: settings.pace,

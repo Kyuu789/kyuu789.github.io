@@ -63,9 +63,10 @@
   const DEFAULT_CENTER = [30.800993, 121.301856];
   const map = L.map('map', { zoomControl: false }).setView(DEFAULT_CENTER, 15);
 
-  // OpenStreetMap 免 Key 瓦片：0 = 标准路网，1 = Humanitarian 浅色层。坐标系 WGS-84。
+  // OpenStreetMap 免 Key 瓦片：0 = 标准路网（法国镜像 osmfr，主域 tile.openstreetmap.org 在国内不可达），
+  // 1 = Humanitarian 浅色层。坐标系 WGS-84。
   const tiles = [
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
       subdomains: 'abc',
       maxZoom: 19,
       attribution: '© OpenStreetMap contributors',

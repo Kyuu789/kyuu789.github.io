@@ -14,7 +14,7 @@
   const state = { points: [], closed: false, sport: 'running', sync: 'laps' };
   const MAX_LAPS = 100;
 
-  /* 谷歌底图与导出文件均为 WGS-84（GPS 标准），坐标一致，无需坐标系转换。下方 GCJ 互转函数仅作保留备用。 */
+  /* OpenStreetMap 底图与导出文件均为 WGS-84（GPS 标准），坐标一致，无需坐标系转换。下方 GCJ 互转函数仅作保留备用。 */
   const PI = Math.PI;
   const A = 6378245.0;
   const E = 0.00669342162296594323;
@@ -59,21 +59,20 @@
     return [wLat, wLng];
   }
 
-  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。谷歌底图为 WGS-84，直接定位。
+  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。OSM 底图为 WGS-84，直接定位。
   const DEFAULT_CENTER = [30.800993, 121.301856];
   const map = L.map('map', { zoomControl: false }).setView(DEFAULT_CENTER, 15);
 
-  // 谷歌公开栅格瓦片：0 = 标准路网，1 = 卫星影像。坐标系 WGS-84，点位与导出坐标一致。
+  // OpenStreetMap 免 Key 瓦片：0 = 标准路网，1 = Humanitarian 浅色层。坐标系 WGS-84。
   const tiles = [
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-      subdomains: '0123',
-      maxZoom: 18,
-      attribution: '© Google',
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      subdomains: 'abc',
+      maxZoom: 19,
+      attribution: '© OpenStreetMap contributors',
     }),
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
-      subdomains: '0123',
-      maxZoom: 18,
-      attribution: '© Google',
+    L.tileLayer('https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+      maxZoom: 20,
+      attribution: '© OpenStreetMap contributors, Tiles courtesy of HOT',
     }),
   ];
   let layer = 0;
@@ -270,7 +269,7 @@
   });
 
   /* ----------------------------- 地点搜索 ----------------------------- */
-  // 免密钥的开源地理编码服务 Photon（基于 OpenStreetMap，WGS-84）。服务器在海外，需能访问外网的网络环境；
+  // 免密钥的开源地理编码服务 Nominatim（OpenStreetMap，WGS-84）。服务器在海外，需能访问外网的网络环境；
   // 若超时可直接在地图上点选位置。
   async function search() {
     const q = $('searchInput').value.trim();
@@ -281,20 +280,16 @@
       const timer = setTimeout(() => controller.abort(), 9000);
       try {
         const response = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1`,
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`,
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error('搜索服务暂不可用，请稍后重试');
         const list = await response.json();
-        if (!list.features || !list.features.length) throw new Error('没有找到这个地点');
-        const item = list.features[0];
-        const [lng, lat] = item.geometry.coordinates;
-        // Photon 返回 WGS-84，与谷歌底图坐标系一致，直接定位。
-        map.setView([lat, lng], 15);
-        const label = [item.properties.name, item.properties.city || item.properties.state]
-          .filter(Boolean)
-          .join(' · ');
-        $('mapLabel').textContent = label || q;
+        if (!list.length) throw new Error('没有找到这个地点');
+        const item = list[0];
+        // Nominatim 返回 WGS-84，与 OSM 底图坐标系一致，直接定位。
+        map.setView([Number(item.lat), Number(item.lon)], 15);
+        $('mapLabel').textContent = item.display_name.split(',').slice(0, 2).join(' · ') || q;
         note('地点已定位，点击地图绘制');
       } finally {
         clearTimeout(timer);
@@ -319,9 +314,9 @@
     map.removeLayer(tiles[layer]);
     layer = 1 - layer;
     tiles[layer].addTo(map);
-    const satellite = layer === 1;
-    $('mapSource').textContent = satellite ? 'GOOGLE SAT' : 'GOOGLE';
-    note(satellite ? '已切换到卫星图' : '已切换到谷歌路网');
+    const hot = layer === 1;
+    $('mapSource').textContent = hot ? 'OSM HOT' : 'OSM';
+    note(hot ? '已切换到 HOT 浅色层' : '已切换到 OSM 标准路网');
   };
 
   /* ----------------------------- 文件导出 ----------------------------- */

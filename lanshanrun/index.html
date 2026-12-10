@@ -32,12 +32,12 @@
     <section class="section export-section"><div class="section-heading"><span>04 / 导出活动</span><span class="format-note">单次运动记录 · 三格式</span></div><div class="export-grid"><button class="export-card" data-format="gpx"><b>GPX</b><small>通用 GPS 轨迹</small><span>↓</span></button><button class="export-card" data-format="tcx"><b>TCX</b><small>Training Center XML</small><span>↓</span></button><button class="export-card fit-card" data-format="fit"><b>FIT <i>●</i></b><small>Garmin SDK 编码</small><span>↓</span></button></div><div class="export-foot"><span class="secure-icon">◇</span>路线数据仅在此设备处理</div></section>
     <footer>BUILT FOR THE LONG WAY HOME <span>© 2026 LANSHAN RUN</span></footer>
   </aside>
-  <main class="map-area"><div id="map"></div><div class="map-top"><div class="map-chip"><span class="green-pulse"></span><span id="mapLabel">上海 · 中侨职业技术大学</span><b>⌄</b></div><div class="map-tools"><button id="locateBtn" title="定位">◎</button><button id="fitBtn" title="显示整条路线">⤢</button><button id="layerBtn" title="地图图层">▦</button></div></div><div class="map-hint"><span>＋</span> 点击地图添加路线点 <i></i> 拖动地图浏览</div><div class="scale-mark">ROUTE MAP <span>·</span> <em id="mapSource">GOOGLE</em> / WGS84 EXPORT</div></main>
+  <main class="map-area"><div id="map"></div><div class="map-top"><div class="map-chip"><span class="green-pulse"></span><span id="mapLabel">上海 · 中侨职业技术大学</span><b>⌄</b></div><div class="map-tools"><button id="locateBtn" title="定位">◎</button><button id="fitBtn" title="显示整条路线">⤢</button><button id="layerBtn" title="地图图层">▦</button></div></div><div class="map-hint"><span>＋</span> 点击地图添加路线点 <i></i> 拖动地图浏览</div><div class="scale-mark">ROUTE MAP <span>·</span> <em id="mapSource">OSM</em> / WGS84 EXPORT</div></main>
 </div>
-<dialog id="helpDialog"><button class="dialog-close" id="closeHelp">×</button><div class="eyebrow">QUICK GUIDE</div><h2>画好路线，带上路。</h2><p>点击地图添加节点。使用撤销、反向或闭合来调整路线；搜索框可定位城市或地址。底图使用谷歌地图（WGS-84 坐标），GPX、TCX、FIT 都能正常识别。距离和圈数可双向换算：输入目标距离会按单圈长度自动换算圈数，输入圈数会自动算出总距离。</p><p>轨迹按每秒一个采样点生成，位置、时间、距离严格递增；多圈会自动闭合回起点，不会出现坐标瞬移。GPX 与 TCX 为 XML 轨迹文件；FIT 使用 Garmin 官方 JavaScript SDK 编码，包含活动、轨迹、圈段、会话与消耗估算。所有文件均在浏览器中生成。</p><button class="primary-btn" id="gotIt">开始绘制</button></dialog>
+<dialog id="helpDialog"><button class="dialog-close" id="closeHelp">×</button><div class="eyebrow">QUICK GUIDE</div><h2>画好路线，带上路。</h2><p>点击地图添加节点。使用撤销、反向或闭合来调整路线；搜索框可定位城市或地址。底图使用 OpenStreetMap（WGS-84 坐标），GPX、TCX、FIT 都能正常识别。距离和圈数可双向换算：输入目标距离会按单圈长度自动换算圈数，输入圈数会自动算出总距离。</p><p>轨迹按每秒一个采样点生成，位置、时间、距离严格递增；多圈会自动闭合回起点，不会出现坐标瞬移。GPX 与 TCX 为 XML 轨迹文件；FIT 使用 Garmin 官方 JavaScript SDK 编码，包含活动、轨迹、圈段、会话与消耗估算。所有文件均在浏览器中生成。</p><button class="primary-btn" id="gotIt">开始绘制</button></dialog>
 <script src="./assets/leaflet/leaflet.js"></script>
 <script src="./src/formats.js?v=4"></script>
-<script src="./src/main.js?v=31"></script>
+<script src="./src/main.js?v=32"></script>
 </body>
 </html>
 

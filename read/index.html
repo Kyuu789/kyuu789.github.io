@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>单词印记 · 每日打卡</title>
+<meta name="claude:search" content="中文背诵单词网站：选择四级、六级或托福目标，每天翻卡片学习并打卡。蒸汽波赛博城市风格，带有液态玻璃月历，可设置每日提醒。类似单词打卡本或学习日历。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;800&family=Noto+Sans+SC:wght@400;500;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#f1e9ff;--mut:#b3a4da;--pink:#ff2a9d;--cyan:#19f9ff;--org:#ff9e4a;--vio:#7b2ff7;--night:#0d0221;--panel:rgba(18,6,42,.62);--line:rgba(25,249,255,.38);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--night);color:var(--ink);font:15px/1.6 "Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,.serif{font-family:"Orbitron","Noto Sans SC",system-ui,sans-serif}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:linear-gradient(#0d0221 0%,#2b0a5c 36%,#8a1f8f 60%,#ff4f9a 78%,#ff9e4a 100%)}
+.sun{position:absolute;left:50%;bottom:24vh;width:min(64vw,480px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:linear-gradient(#ffe45e,#ff4f9a 68%,#b01fd1);filter:drop-shadow(0 0 50px rgba(255,79,154,.75));-webkit-mask:linear-gradient(#000,#000) top/100% 50% no-repeat,repeating-linear-gradient(#000 0 9px,transparent 9px 14px) bottom/100% 50% no-repeat;mask:linear-gradient(#000,#000) top/100% 50% no-repeat,repeating-linear-gradient(#000 0 9px,transparent 9px 14px) bottom/100% 50% no-repeat}
+.ring{position:absolute;left:50%;top:6vh;width:min(86vw,640px);aspect-ratio:1;margin-left:calc(min(86vw,640px) / -2);border:2px dashed rgba(25,249,255,.7);border-radius:50%;box-shadow:0 0 30px rgba(25,249,255,.45),inset 0 0 30px rgba(25,249,255,.25);transform:perspective(800px) rotateX(72deg);animation:spin 60s linear infinite}
+@keyframes spin{to{transform:perspective(800px) rotateX(72deg) rotateZ(360deg)}}
+#city{position:absolute;left:0;bottom:17vh;width:100%;height:52vh}
+.floor{position:absolute;left:-40%;width:180%;bottom:-6vh;height:36vh;background:repeating-linear-gradient(90deg,rgba(255,42,157,.85) 0 2px,transparent 2px 64px),repeating-linear-gradient(0deg,rgba(25,249,255,.7) 0 2px,transparent 2px 44px),linear-gradient(#1a0536,#07010f);transform:perspective(260px) rotateX(58deg);transform-origin:50% 0;animation:run 2.4s linear infinite;box-shadow:0 -10px 40px rgba(255,42,157,.5)}
+@keyframes run{to{background-position:0 0,0 44px,0 0}}
+@media (prefers-reduced-motion:reduce){.ring,.floor{animation:none}}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+h1{margin:0;font:900 clamp(36px,8vw,60px)/1.05 "Noto Sans SC",sans-serif;letter-spacing:.14em;background:linear-gradient(180deg,#fff 0 44%,#ff9ee0 50%,#7ae8ff 52%,#c8a0ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(255,42,157,.65))}
+header p{margin:2px 0 0;color:var(--mut)}
+.clock{font:500 13px Orbitron,sans-serif;color:var(--cyan);letter-spacing:.16em;margin-top:6px;text-shadow:0 0 8px var(--cyan)}
+.stats{display:flex;gap:10px}
+.stat{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);padding:8px 16px;text-align:center;min-width:80px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.stat b{display:block;font:800 24px Orbitron,sans-serif;color:var(--cyan);text-shadow:0 0 10px rgba(25,249,255,.7)}
+.stat span{font-size:12px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.card{position:relative;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:4px;padding:18px}
+.card::before,.card::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--pink);pointer-events:none}
+.card::before{top:-2px;left:-2px;border-right:0;border-bottom:0}
+.card::after{bottom:-2px;right:-2px;border-left:0;border-top:0}
+.card h2{margin:0 0 12px;font-size:17px;letter-spacing:.12em;color:#fff;text-shadow:0 0 10px rgba(255,42,157,.8)}
+.glass{--mx:50%;--my:0%;border-radius:34px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(135deg,rgba(255,255,255,.24),rgba(255,255,255,.05) 42%,rgba(255,255,255,.12));backdrop-filter:blur(22px) saturate(1.9) brightness(1.1);-webkit-backdrop-filter:blur(22px) saturate(1.9) brightness(1.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 44px rgba(255,255,255,.08),0 24px 60px rgba(10,0,40,.55);overflow:hidden;padding:22px}
+.glass::before{display:none}
+.glass::after{inset:0;width:auto;height:auto;border:0;background:radial-gradient(280px circle at var(--mx) var(--my),rgba(255,255,255,.3),transparent 62%)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-head h2{margin:0;font-size:19px}
+.nav{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:17px}
+.nav:hover{background:rgba(255,255,255,.26)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.wd{text-align:center;font-size:12px;color:var(--mut);padding:2px 0}
+.day{aspect-ratio:1;border-radius:50%;border:1px solid transparent;background:none;color:var(--ink);font:500 14px Orbitron,"Noto Sans SC",sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;transition:background .2s,box-shadow .2s}
+.day.blank{visibility:hidden}
+.day.future{color:var(--mut);opacity:.4;cursor:default}
+.day:not(.blank):not(.future):not(.done):hover{background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(255,255,255,.2)}
+.day.today{border-color:var(--cyan);box-shadow:0 0 14px rgba(25,249,255,.65),inset 0 0 10px rgba(25,249,255,.35);font-weight:800}
+.day.done{color:#fff;font-weight:800;border:1px solid rgba(255,255,255,.55);background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.8) 0,rgba(255,255,255,.16) 22%,transparent 42%),radial-gradient(circle at 50% 62%,rgba(255,42,157,.8),rgba(123,47,247,.75));box-shadow:inset 0 -6px 10px rgba(25,249,255,.5),inset 0 2px 4px rgba(255,255,255,.7),0 6px 16px rgba(255,42,157,.5)}
+.day.done.today{animation:stamp .45s ease-out}
+@keyframes stamp{0%{transform:scale(1.5) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.day.done.today{animation:none}}
+.legend{display:flex;gap:14px;margin-top:14px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.btn{border:0;padding:10px 22px;font:700 15px "Noto Sans SC",sans-serif;letter-spacing:.1em;cursor:pointer;color:#fff;background:linear-gradient(90deg,#ff2a9d,#7b2ff7);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);text-shadow:0 0 8px rgba(0,0,0,.4)}
+.btn.ghost{background:rgba(25,249,255,.14);color:var(--cyan)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.day:focus-visible,.nav:focus-visible,select:focus-visible,input:focus-visible,.chip:focus-visible,.flash:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.goals{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);padding:6px 14px;cursor:pointer;font:500 14px "Noto Sans SC",sans-serif}
+.chip.on{background:var(--cyan);color:var(--night);border-color:var(--cyan);box-shadow:0 0 14px rgba(25,249,255,.6)}
+.flash{min-height:170px;border:1px solid var(--line);background:rgba(0,0,0,.38);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;padding:16px;user-select:none}
+.flash .w{font:800 32px Orbitron,sans-serif;color:#fff;text-shadow:0 0 16px var(--pink)}
+.flash .m{font-size:22px;color:var(--cyan);text-shadow:0 0 10px rgba(25,249,255,.6)}
+.flash small{color:var(--mut);margin-top:8px}
+.bar{height:4px;background:rgba(255,255,255,.14);margin:12px 0;overflow:hidden}
+.bar div{height:100%;background:linear-gradient(90deg,var(--pink),var(--cyan));width:0;transition:width .3s}
+label{font-size:14px;color:var(--mut)}
+select,input[type=time]{background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);padding:6px 10px;font:inherit}
+input[type=checkbox]{accent-color:var(--pink);width:18px;height:18px}
+.sw{display:flex;align-items:center;gap:8px;margin:10px 0}
+.note{font-size:12px;color:var(--mut);margin:8px 0 0}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(30px);background:rgba(13,2,33,.92);color:var(--ink);border:1px solid var(--cyan);box-shadow:0 0 18px rgba(25,249,255,.4);padding:10px 18px;opacity:0;transition:.3s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#banner{display:none;background:rgba(255,42,157,.2);border:1px solid var(--pink);padding:10px 14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#banner.show{display:block}
+</style>
+</head>
+<body>
+<div class="bg"><div class="sun"></div><div class="ring"></div><svg id="city" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg><div class="floor"></div></div>
+<div class="wrap">
+  <header>
+    <div><h1>单词印记</h1><p id="sub"></p><div class="clock" id="clock"></div></div>
+    <div class="stats">
+      <div class="stat"><b id="sStreak">0</b><span>连续天数</span></div>
+      <div class="stat"><b id="sMonth">0</b><span>本月打卡</span></div>
+      <div class="stat"><b id="sTotal">0</b><span>累计打卡</span></div>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div class="grid">
+    <section class="card glass" id="glass">
+      <div class="cal-head">
+        <button class="nav" id="prev" aria-label="上个月">‹</button>
+        <h2 id="mTitle"></h2>
+        <button class="nav" id="next" aria-label="下个月">›</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div class="legend"><span><i style="background:var(--pink)"></i>已打卡</span><span><i style="border:1px solid var(--cyan)"></i>今天</span></div>
+      <div class="row" style="margin-top:16px">
+        <span id="todayState" class="serif"></span>
+        <button class="btn" id="checkBtn">今日打卡</button>
+      </div>
+    </section>
+    <div style="display:grid;gap:16px;align-content:start">
+      <section class="card">
+        <h2>学习任务</h2>
+        <div class="goals" id="goals"></div>
+        <div class="row" style="margin-bottom:12px">
+          <label for="daily">每日词数</label>
+          <select id="daily"><option>5</option><option>8</option><option>10</option><option>12</option></select>
+        </div>
+        <div class="flash" id="flash" tabindex="0" role="button" aria-label="翻转单词卡片"></div>
+        <div class="bar"><div id="prog"></div></div>
+        <div class="row">
+          <button class="btn ghost" id="cPrev">上一个</button>
+          <span id="cCount" style="color:var(--mut)"></span>
+          <button class="btn ghost" id="cNext">下一个</button>
+        </div>
+        <p class="note">当前为示例词库，每个目标 12 个词，每天轮换。</p>
+      </section>
+      <section class="card">
+        <h2>打卡提醒</h2>
+        <div class="sw"><input type="checkbox" id="rOn"><label for="rOn" style="color:var(--ink)">每天提醒我打卡</label></div>
+        <div class="row"><label for="rTime">提醒时间</label><input type="time" id="rTime"></div>
+        <p class="note">提醒在页面保持打开时生效；今天已打卡则不会提醒。</p>
+      </section>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const WORDS={
+cet4:[["abandon","放弃，抛弃"],["accurate","准确的"],["adequate","足够的，适当的"],["anxiety","焦虑"],["benefit","益处；使受益"],["campaign","运动；战役"],["consequence","后果"],["demonstrate","证明；演示"],["efficient","高效的"],["fundamental","基本的，根本的"],["generate","产生，引起"],["hesitate","犹豫，踌躇"]],
+cet6:[["ambiguous","模棱两可的"],["catastrophe","大灾难"],["compensate","补偿，弥补"],["controversy","争议，争论"],["deteriorate","恶化"],["eloquent","雄辩的，有说服力的"],["inevitable","不可避免的"],["meticulous","一丝不苟的"],["mitigate","减轻，缓和"],["obsolete","过时的，淘汰的"],["plausible","似乎合理的"],["reluctant","不情愿的"]],
+toefl:[["albeit","尽管，虽然"],["ubiquitous","无处不在的"],["ephemeral","短暂的"],["scrutinize","仔细审查"],["paradigm","范式，典范"],["substantiate","证实，使充实"],["fluctuate","波动，起伏"],["hypothesis","假设"],["coherent","连贯的，一致的"],["deplete","耗尽"],["indigenous","本土的，固有的"],["inherent","固有的，内在的"]]};
+const NAMES={cet4:"四级 CET-4",cet6:"六级 CET-6",toefl:"托福 TOEFL"};
+let S={goal:"cet4",daily:8,checks:{},remind:{on:false,time:"21:00"},last:""};
+try{const r=localStorage.getItem("vocab-checkin");if(r)Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem("vocab-checkin",JSON.stringify(S))}catch(e){}};
+const pad=n=>String(n).padStart(2,"0");
+const key=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const todayK=()=>key(new Date());
+let vm=new Date();vm.setDate(1);
+let ci=0,flipped=false;
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2600)}
+
+function streak(){let d=new Date(),n=0;if(!S.checks[key(d)])d.setDate(d.getDate()-1);while(S.checks[key(d)]){n++;d.setDate(d.getDate()-1)}return n}
+
+function renderStats(){
+  $("#sStreak").textContent=streak();
+  $("#sTotal").textContent=Object.keys(S.checks).length;
+  const p=vm.getFullYear()+"-"+pad(new Date().getMonth()+1),n=new Date();
+  const pre=n.getFullYear()+"-"+pad(n.getMonth()+1);
+  $("#sMonth").textContent=Object.keys(S.checks).filter(k=>k.startsWith(pre)).length;
+  $("#sub").textContent="当前目标：" + NAMES[S.goal] + " · 每天 " + S.daily + " 词";
+  const done=!!S.checks[todayK()];
+  $("#todayState").textContent=done?"今天已打卡 ✓":"今天还没打卡";
+  $("#checkBtn").disabled=done;
+  $("#checkBtn").textContent=done?"已完成":"今日打卡";
+}
+
+function renderCal(){
+  $("#mTitle").textContent=vm.getFullYear()+" 年 "+(vm.getMonth()+1)+" 月";
+  const c=$("#cal");c.innerHTML="";
+  "日一二三四五六".split("").forEach(w=>{const e=document.createElement("div");e.className="wd";e.textContent=w;c.appendChild(e)});
+  const first=vm.getDay(),days=new Date(vm.getFullYear(),vm.getMonth()+1,0).getDate(),t=todayK();
+  for(let i=0;i<first;i++){const b=document.createElement("div");b.className="day blank";c.appendChild(b)}
+  for(let d=1;d<=days;d++){
+    const k=vm.getFullYear()+"-"+pad(vm.getMonth()+1)+"-"+pad(d);
+    const b=document.createElement("button");b.type="button";b.textContent=d;
+    let cls="day";
+    if(S.checks[k])cls+=" done";
+    if(k===t)cls+=" today";
+    if(k>t)cls+=" future";else if(!S.checks[k]&&k!==t)cls+=" miss";
+    b.className=cls;
+    b.setAttribute("aria-label",k+(S.checks[k]?"，已打卡":""));
+    b.onclick=()=>clickDay(k);
+    c.appendChild(b);
+  }
+}
+
+function clickDay(k){
+  const t=todayK();
+  if(k>t){toast("还没到这一天哦");return}
+  if(S.checks[k]){toast("已打卡 "+k);return}
+  if(k===t){checkIn();return}
+  S.checks[k]=1;save();toast("已打卡 "+k);renderAll();updBanner();
+}
+
+function checkIn(){
+  const t=todayK();if(S.checks[t])return;
+  S.checks[t]=1;save();
+  vm=new Date();vm.setDate(1);
+  toast("打卡成功，连续 "+streak()+" 天");renderAll();updBanner();
+}
+$("#checkBtn").onclick=checkIn;
+$("#prev").onclick=()=>{vm.setMonth(vm.getMonth()-1);renderCal()};
+$("#next").onclick=()=>{vm.setMonth(vm.getMonth()+1);renderCal()};
+
+function todayWords(){
+  const L=WORDS[S.goal],day=Math.floor(Date.now()/864e5),s=(day*S.daily)%L.length,out=[];
+  for(let i=0;i<S.daily;i++)out.push(L[(s+i)%L.length]);
+  return out;
+}
+function renderCard(){
+  const ws=todayWords();ci=Math.min(ci,ws.length-1);
+  const w=ws[ci];
+  $("#flash").innerHTML=flipped?'<div class="m">'+w[1]+'</div><small>点击翻回</small>':'<div class="w">'+w[0]+'</div><small>点击查看释义</small>';
+  $("#cCount").textContent=(ci+1)+" / "+ws.length;
+  $("#prog").style.width=((ci+1)/ws.length*100)+"%";
+}
+function flip(){flipped=!flipped;renderCard()}
+$("#flash").onclick=flip;
+$("#flash").onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();flip()}};
+$("#cNext").onclick=()=>{const n=todayWords().length;if(ci<n-1){ci++;flipped=false;renderCard()}else toast("今天的词都看完了，去打卡吧")};
+$("#cPrev").onclick=()=>{if(ci>0){ci--;flipped=false;renderCard()}};
+
+function renderGoals(){
+  const g=$("#goals");g.innerHTML="";
+  Object.keys(NAMES).forEach(k=>{
+    const b=document.createElement("button");b.type="button";b.className="chip"+(S.goal===k?" on":"");b.textContent=NAMES[k];
+    b.onclick=()=>{S.goal=k;save();ci=0;flipped=false;renderAll()};
+    g.appendChild(b);
+  });
+  $("#daily").value=String(S.daily);
+}
+$("#daily").onchange=e=>{S.daily=+e.target.value;save();ci=0;flipped=false;renderAll()};
+
+function updBanner(){
+  const b=$("#banner"),n=new Date(),hm=pad(n.getHours())+":"+pad(n.getMinutes());
+  if(S.remind.on&&!S.checks[todayK()]&&hm>=S.remind.time){b.textContent="该背单词啦，今天还没打卡。";b.classList.add("show")}
+  else b.classList.remove("show");
+}
+function tick(){
+  updBanner();
+  const n=new Date(),hm=pad(n.getHours())+":"+pad(n.getMinutes()),t=todayK();
+  if(S.remind.on&&!S.checks[t]&&hm>=S.remind.time&&S.last!==t){
+    S.last=t;save();toast("该背单词啦，今天还没打卡");
+    try{if("Notification" in window&&Notification.permission==="granted")new Notification("单词印记",{body:"今天的单词还没打卡，来背几个吧。"})}catch(e){}
+  }
+}
+$("#rTime").value=S.remind.time;$("#rOn").checked=S.remind.on;
+$("#rTime").onchange=e=>{S.remind.time=e.target.value||"21:00";S.last="";save();tick()};
+$("#rOn").onchange=e=>{
+  S.remind.on=e.target.checked;S.last="";save();
+  if(S.remind.on){
+    toast("提醒已开启，每天 "+S.remind.time);
+    try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission()}catch(err){}
+  }else toast("提醒已关闭");
+  tick();
+};
+
+function renderAll(){renderStats();renderCal();renderGoals();renderCard()}
+(function(){
+  const svg=$("#city");let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  let x=0,h="";
+  while(x<1200){
+    const w=24+r()*50,ht=60+r()*r()*260,t=r(),c=t<.25?"#2a0b4d":t<.6?"#1d0a3a":"#14062b";
+    h+='<rect x="'+x+'" y="'+(400-ht)+'" width="'+w+'" height="'+ht+'" fill="'+c+'"/>';
+    if(t>.8)h+='<rect x="'+(x+w/2-1)+'" y="'+(400-ht-40)+'" width="2" height="40" fill="#ff2a9d"/>';
+    if(t<.15)h+='<path d="M'+x+' '+(400-ht)+' L'+(x+w/2)+' '+(400-ht-30)+' L'+(x+w)+' '+(400-ht)+'Z" fill="'+c+'"/>';
+    for(let wy=400-ht+8;wy<392;wy+=12)for(let wx=x+5;wx<x+w-6;wx+=9)if(r()<.28)h+='<rect x="'+wx+'" y="'+wy+'" width="3" height="5" fill="'+(r()<.5?"#19f9ff":"#ff2a9d")+'" opacity=".8"/>';
+    x+=w+(r()<.3?6:0);
+  }
+  h+='<g stroke="#19f9ff" fill="none" opacity=".75"><path d="M600 10V400M600 10L560 400M600 10L640 400" opacity=".6"/><ellipse cx="600" cy="120" rx="46" ry="9"/><ellipse cx="600" cy="190" rx="70" ry="12"/><ellipse cx="600" cy="270" rx="96" ry="16"/></g>';
+  svg.innerHTML=h;
+  const g=$("#glass");
+  g.addEventListener("pointermove",e=>{const b=g.getBoundingClientRect();g.style.setProperty("--mx",(e.clientX-b.left)+"px");g.style.setProperty("--my",(e.clientY-b.top)+"px")});
+  const ck=()=>{const n=new Date();$("#clock").textContent=n.getFullYear()+"."+pad(n.getMonth()+1)+"."+pad(n.getDate())+"  "+pad(n.getHours())+":"+pad(n.getMinutes())+":"+pad(n.getSeconds())};
+  ck();setInterval(ck,1000);
+})();
+renderAll();tick();setInterval(tick,20000);
+</script>
+</body>
+</html>

@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d0f">
+<title>反驳型人格：沟通成本</title>
+<meta name="description" content="一款讽刺「习惯性反驳、抬杠、转移焦点、用地域优越感掩饰身份焦虑」的单机文字游戏。虚构作品，十种玩法模式。">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+:root{
+  --bg:#0b0d0f;
+  --panel:#12161a;
+  --panel2:#171c21;
+  --line:#242c33;
+  --ink:#e9e4d8;
+  --dim:#8b8578;
+  --dim2:#5d5851;
+  --red:#d8553f;
+  --red-soft:#f08a70;
+  --mint:#79d7b4;
+  --amber:#d9a354;
+  --blue:#7aa7d9;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --serif:"Noto Serif SC","Songti SC","Source Han Serif SC",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(900px 500px at 12% -8%, rgba(216,85,63,.10), transparent 60%),
+    radial-gradient(700px 420px at 100% 0%, rgba(121,215,180,.06), transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(circle at 50% 0%, rgba(0,0,0,.9), transparent 85%);
+}
+/* ---------- 导航 ---------- */
+header.nav{
+  position:sticky;top:0;z-index:20;
+  background:rgba(11,13,15,.82);
+  backdrop-filter:blur(14px) saturate(120%);
+  border-bottom:1px solid var(--line);
+}
+.nav-in{
+  max-width:940px;margin:0 auto;padding:12px 18px 0;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.brand{display:flex;align-items:baseline;gap:8px;font-family:var(--serif);font-weight:700;letter-spacing:.02em}
+.brand .dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 12px var(--red);align-self:center}
+.brand .t{font-size:17px}
+.brand .sub{font-size:12px;color:var(--dim);font-family:var(--sans);font-weight:400;letter-spacing:.08em}
+.nav-right{display:flex;align-items:center;gap:8px}
+.toggle{
+  border:1px solid var(--line);background:var(--panel);color:var(--dim);
+  font-size:12px;padding:5px 10px;border-radius:999px;cursor:pointer;
+  font-family:var(--sans);transition:.18s;
+}
+.toggle:hover{color:var(--ink);border-color:#3a464f}
+.toggle.on{color:var(--mint);border-color:rgba(121,215,180,.5);background:rgba(121,215,180,.08)}
+.modes{
+  max-width:940px;margin:0 auto;padding:10px 0 10px;
+  display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
+  padding-left:18px;padding-right:18px;
+}
+.modes::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--dim);
+  font-size:12.5px;padding:5px 11px;border-radius:999px;cursor:pointer;
+  font-family:var(--sans);transition:.16s;white-space:nowrap;
+}
+.chip:hover{color:var(--ink);border-color:#3a464f}
+.chip.active{color:#0b0d0f;background:var(--ink);border-color:var(--ink);font-weight:500}
+/* ---------- 主体 ---------- */
+main{position:relative;z-index:1;max-width:940px;margin:0 auto;padding:18px 18px 170px}
+.disclaim{
+  border:1px dashed #2b343c;border-radius:10px;padding:10px 13px;margin:0 0 16px;
+  font-size:12.5px;color:var(--dim);line-height:1.65;background:rgba(255,255,255,.015);
+}
+.disclaim b{color:var(--dim);font-weight:500}
+.hud{
+  display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px;align-items:center;
+}
+.stat{
+  display:flex;align-items:center;gap:7px;
+  border:1px solid var(--line);background:var(--panel);border-radius:8px;
+  padding:5px 9px;font-family:var(--mono);font-size:11.5px;color:var(--dim);
+}
+.stat .k{letter-spacing:.04em}
+.stat .bar{width:46px;height:4px;border-radius:2px;background:#242c33;overflow:hidden;position:relative}
+.stat .fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:var(--mint);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.stat .v{color:var(--ink);min-width:2ch;text-align:right}
+.stat.warn .fill{background:var(--amber)}
+.stat.danger .fill{background:var(--red)}
+.stat.danger .v{color:var(--red-soft)}
+/* ---------- 卡片 ---------- */
+.stage{display:flex;flex-direction:column;gap:14px}
+.card{
+  background:linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,.012)), var(--panel);
+  border:1px solid var(--line);border-radius:12px;
+  padding:16px 18px;animation:rise .42s cubic-bezier(.2,.8,.2,1) both;
+  position:relative;overflow:hidden;
+}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--red);opacity:.55}
+.card.end::before{background:var(--amber);opacity:.9}
+.card.end{border-color:#3a332a;background:linear-gradient(180deg,rgba(217,163,84,.10),rgba(217,163,84,.02)),var(--panel)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.tag{
+  font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--dim2);
+  text-transform:uppercase;margin-bottom:10px;
+}
+.h{
+  font-family:var(--serif);font-size:18px;font-weight:700;letter-spacing:.02em;margin:0 0 12px;
+}
+.quote{
+  border-left:2px solid rgba(216,85,63,.45);
+  padding:2px 0 2px 13px;margin:0 0 13px;
+  font-family:var(--serif);font-size:15.5px;line-height:1.85;color:#f2ece0;
+}
+.quote p{margin:0 0 8px}
+.quote p:last-child{margin-bottom:0}
+.quote .who{color:var(--dim);font-size:12.5px;font-family:var(--sans);letter-spacing:.06em}
+.delta{
+  display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;
+  font-family:var(--mono);font-size:11.5px;
+}
+.delta span{border:1px solid var(--line);border-radius:5px;padding:2px 7px;background:rgba(0,0,0,.25)}
+.delta .up{color:var(--red-soft);border-color:rgba(216,85,63,.35)}
+.delta .down{color:var(--mint);border-color:rgba(121,215,180,.28)}
+.narr{
+  font-size:13.5px;color:#b9b2a2;line-height:1.8;
+  padding:10px 12px;border-radius:8px;background:rgba(121,215,180,.045);
+  border:1px solid rgba(121,215,180,.14);margin:0 0 12px;
+}
+.narr::before{content:"旁白 · ";font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--mint);opacity:.85}
+.narr.debunk{background:rgba(216,85,63,.06);border-color:rgba(216,85,63,.25)}
+.narr.debunk::before{content:"拆穿 · ";color:var(--red-soft)}
+.options{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.opt{
+  font-family:var(--mono);font-size:11.5px;color:var(--dim);border:1px dashed #2e373f;
+  border-radius:5px;padding:2px 8px;
+}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--amber);margin-bottom:8px}
+.endbody{font-size:13.8px;color:#cfc8b9;line-height:1.85}
+.endbody p{margin:0 0 8px}
+.cost{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.cost div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:rgba(0,0,0,.22)}
+.cost div .l{font-family:var(--mono);font-size:10.5px;color:var(--dim2);letter-spacing:.1em;display:block;margin-bottom:2px}
+.cost div .v{font-family:var(--serif);font-size:15px;color:var(--ink)}
+/* ---------- 操作栏 ---------- */
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:18;
+  background:linear-gradient(180deg,rgba(11,13,15,.55),rgba(11,13,15,.96) 38%);
+  backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  padding:10px 0 max(12px,env(safe-area-inset-bottom));
+}
+.bar-in{max-width:940px;margin:0 auto;padding:0 18px;display:flex;flex-wrap:wrap;gap:8px}
+.btn{
+  border:1px solid #33404a;background:var(--panel2);color:var(--ink);
+  font-family:var(--sans);font-size:13px;padding:9px 13px;border-radius:8px;
+  cursor:pointer;transition:.16s;text-align:left;line-height:1.35;
+}
+.btn:hover{border-color:#4d5c68;background:#1d242a;transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn .hint{display:block;font-size:10.5px;color:var(--dim2);margin-top:2px;font-family:var(--mono)}
+.btn.primary{border-color:rgba(216,85,63,.55);background:rgba(216,85,63,.12);color:#ffd9d0}
+.btn.primary:hover{background:rgba(216,85,63,.2)}
+.btn.ghost{background:transparent;color:var(--dim);border-color:#242c33}
+.btn.ghost:hover{color:var(--ink)}
+/* ---------- 专用组件 ---------- */
+.qte{margin:8px 0 4px}
+.qte .track{
+  position:relative;height:26px;border-radius:6px;border:1px solid var(--line);
+  background:linear-gradient(90deg,#151a1e,#101418);overflow:hidden;
+}
+.qte .zone{position:absolute;top:0;bottom:0;background:rgba(121,215,180,.22);border-left:1px solid rgba(121,215,180,.5);border-right:1px solid rgba(121,215,180,.5)}
+.qte .marker{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.qte .hintline{font-family:var(--mono);font-size:11px;color:var(--dim2);margin-top:6px;letter-spacing:.06em}
+.grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.npc{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:rgba(0,0,0,.2);font-size:13px;color:#cfc8b9;line-height:1.6}
+.npc .n{font-family:var(--mono);font-size:10.5px;color:var(--dim2);letter-spacing:.1em;display:block;margin-bottom:3px}
+.meter{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--dim);margin:6px 0 2px}
+.meter .mbar{flex:1;height:5px;border-radius:3px;background:#242c33;overflow:hidden}
+.meter .mfill{height:100%;width:0;background:var(--blue);border-radius:3px;transition:width .5s}
+.note{font-size:12px;color:var(--dim2);font-family:var(--mono);letter-spacing:.04em;margin-top:8px}
+/* 状态面板 */
+.modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(5,7,8,.7);backdrop-filter:blur(6px)}
+.modal.show{display:flex}
+.sheet{
+  width:min(560px,100%);max-height:80vh;overflow:auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;
+}
+.sheet h3{font-family:var(--serif);margin:0 0 4px;font-size:17px}
+.sheet p.lead{font-size:12.5px;color:var(--dim);margin:0 0 16px}
+.sheet .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #1d242a;font-size:13px}
+.sheet .row .nm{color:var(--dim)}
+.sheet .row .vl{font-family:var(--mono);font-size:12.5px}
+.sheet .close{margin-top:16px}
+@media (max-width:560px){
+  main{padding:14px 14px 190px}
+  .nav-in{padding:10px 14px 0}
+  .modes{padding:9px 14px}
+  .brand .sub{display:none}
+  .card{padding:14px 14px}
+  .h{font-size:16.5px}
+  .cost{grid-template-columns:1fr}
+  .bar-in{padding:0 14px;gap:7px}
+  .btn{font-size:12.5px;padding:8px 11px;flex:0 1 auto}
+  .btn .hint{display:none}
+  .grid4{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-in">
+    <div class="brand"><span class="dot"></span><span class="t">反驳型人格</span><span class="sub">／ 沟通成本</span></div>
+    <div class="nav-right">
+      <button class="toggle" id="btnNarr">旁白加强</button>
+      <button class="toggle" id="btnStatus">状态</button>
+    </div>
+  </div>
+  <div class="modes" id="modeBar"></div>
+</header>
+
+<main>
+  <div class="disclaim"><b>虚构声明：</b>本作角色、地点、线索均为虚构，不指向真实个人、学校或住址。台词中的歧视性表达是被讽刺的对象，由旁白当场拆穿；游戏不鼓励模仿、不提供人肉与网暴，也不对任何真实地区或群体作出评价。</div>
+  <section class="hud" id="hud"></section>
+  <section class="stage" id="stage"></section>
+</main>
+
+<div class="bar"><div class="bar-in" id="bar"></div></div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h3>统一状态</h3>
+    <p class="lead">血压越高越容易吵，真相越高越接近底细。游戏目标不是吵赢，而是完成任务、管理成本、选择代价。</p>
+    <div id="sheetBody"></div>
+    <button class="btn ghost close" id="btnClose">关闭</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   基础状态与工具
+   ========================================================= */
+var LBL = {BP:'血压',FP:'破防',RP:'反驳',T:'任务',R:'关系',K:'真相',D:'体面',C:'沟通成本',P:'舆情'};
+var SHOW = ['BP','T','R','C','FP'];
+var S = {mode:'guild', st:{}, n:1, locked:false, narrPlus:false};
+var MODES = {};
+
+function freshSt(){
+  return {BP:50,FP:14,RP:55,T:10,R:0,K:0,D:56,C:12,P:8};
+}
+function clamp(v){ return Math.max(0,Math.min(100,v)); }
+function apply(d){
+  var out=[];
+  for(var k in d){
+    if(!d.hasOwnProperty(k)) continue;
+    var before=S.st[k]===undefined?0:S.st[k];
+    var after=clamp(before+d[k]);
+    if(after!==before){ S.st[k]=after; out.push({k:k,delta:after-before,v:after}); }
+  }
+  return out;
+}
+function fmtDelta(out){
+  if(!out.length) return '<span>无变化</span>';
+  return out.map(function(o){
+    var sign = o.delta>0?'+':'';
+    var good = (o.k==='BP'||o.k==='FP'||o.k==='C'||o.k==='P') ? o.delta<0 : o.delta>0;
+    var cls = good?'down':'up';
+    return '<span class="'+cls+'">'+LBL[o.k]+' '+sign+o.delta+'</span>';
+  }).join('');
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* =========================================================
+   台词库
+   ========================================================= */
+var HER = {
+  neg:['不是，你先别急。','你这个吧……也不能说错，就是有点「外地视角」。','我身边真没人这么做。','讲真，这蛮搞笑的。','你先别急着反驳我。'],
+  pick:['你这个词用得就不对，我们先把概念理清楚。','前提就不成立吧？','你这逻辑有点问题。','你把因果搞反了。'],
+  shift:['我说的不是这个层面。','你抓字眼没意义吧。','先不聊方案，你这个态度就有问题。','你这么较真干嘛。'],
+  victim:['算了，我说什么你都要杠。','上海人排外是吧？行，我知道了。','我就随口一说，你至于吗。'],
+  reveal:['……反正就是这样。','这个你别问我。'],
+  disc:['乡毋宁也来指导上海的事了？','你们那边是不是都这样啊。']
+};
+var NARR = {
+  base:[
+    '她把「不是」放在句首，不是因为你错了，是因为她需要先站到一个更高的位置。',
+    '她反驳得越快，越像在证明自己不是。',
+    '这句话不是在讨论方案，是在给自己的坐标打补丁。',
+    '用地域给自己垫脚的人，通常脚下是空的。',
+    '她需要你先低头，方案对不对反而次要。',
+    '她纠正的是你的用词，回避的是你的问题。',
+    '「我只是打个比方」，是所有滑走的句子里最滑的一句。'
+  ],
+  debunk:[
+    '「乡毋宁」不是一句玩笑，它是在用别人的出生地，替自己补一块没有的底气。旁白不站任何地域，只指出这个动作。',
+    '把地域当作论据的人，说明他在这个房间里没有别的论据。',
+    '她越强调「上海这边不这样做」，越说明她说不出「为什么这样做」。'
+  ]
+};
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function narrLine(extra){
+  var s = pick(NARR.base);
+  if(extra) s += ' ' + extra;
+  return s;
+}
+
+/* =========================================================
+   渲染
+   ========================================================= */
+var stage = document.getElementById('stage');
+var hudEl = document.getElementById('hud');
+var barEl = document.getElementById('bar');
+
+function hud(){
+  var keys = (MODES[S.mode] && MODES[S.mode].states) ? MODES[S.mode].states : SHOW;
+  var html='';
+  keys.forEach(function(k){
+    var v = S.st[k]===undefined?0:S.st[k];
+    var cls = k==='BP'||k==='C' ? (v>=80?'danger':(v>=55?'warn':'')) : '';
+    if(k==='T'||k==='K'||k==='D'||k==='R') cls='';
+    html += '<div class="stat '+cls+'"><span class="k">'+LBL[k]+'</span>'
+      + '<span class="bar"><span class="fill" style="width:'+v+'%"></span></span>'
+      + '<span class="v">'+v+'</span></div>';
+  });
+  hudEl.innerHTML = html;
+}
+
+function setBar(btns){
+  barEl.innerHTML='';
+  (btns||[]).forEach(function(b){
+    var el=document.createElement('button');
+    el.className='btn'+(b.primary?' primary':'')+(b.ghost?' ghost':'');
+    el.innerHTML = esc(b.label) + (b.hint?'<span class="hint">'+esc(b.hint)+'</span>':'');
+    el.onclick=function(){ dispatch(b.id); };
+    barEl.appendChild(el);
+  });
+}
+
+function turn(o){
+  var out = o.d ? apply(o.d) : [];
+  var nodes=[];
+  if(o.tag) nodes.push('<div class="tag">'+esc(o.tag)+'</div>');
+  if(o.kicker) nodes.push('<div class="kicker">'+esc(o.kicker)+'</div>');
+  if(o.title) nodes.push('<div class="h">'+esc(o.title)+'</div>');
+  if(o.quote){
+    var q = Array.isArray(o.quote)?o.quote:[o.quote];
+    var lastWho=false, cleaned=[];
+    q.forEach(function(x){
+      var t=String(x);
+      if(/^<span class="who">/.test(t)){ cleaned.push(t); lastWho=true; return; }
+      if(lastWho){ t=t.replace(/^[^<>：]{1,9}：/,''); }
+      cleaned.push(t);
+    });
+    nodes.push('<div class="quote">'+cleaned.map(function(x){return '<p>'+x+'</p>';}).join('')+'</div>');
+  }
+  if(o.d) nodes.push('<div class="delta">'+fmtDelta(out)+'</div>');
+  if(o.narr) nodes.push('<div class="narr'+(o.debunk?' debunk':'')+'">'+o.narr+'</div>');
+  if(o.extra) nodes.push(o.extra);
+  if(o.btns){
+    nodes.push('<div class="options">'+o.btns.map(function(b){return '<span class="opt">'+esc(b.label)+'</span>';}).join('')+'</div>');
+  }
+  var card=document.createElement('article');
+  card.className='card'+(o.kind?' '+o.kind:'');
+  card.innerHTML=nodes.join('');
+  stage.appendChild(card);
+  hud();
+  if(o.btns!==null) setBar(o.btns);
+  window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'});
+  return card;
+}
+
+function clearStage(){ stage.innerHTML=''; }
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+
+/* =========================================================
+   状态面板
+   ========================================================= */
+var modal=document.getElementById('modal');
+document.getElementById('btnStatus').onclick=function(){
+  var body='';
+  for(var k in LBL){
+    var v=S.st[k]; if(v===undefined) continue;
+    var cls = (k==='BP'||k==='C'||k==='P') && v>=80 ? 'color:#f08a70' : '';
+    body += '<div class="row"><span class="nm">'+LBL[k]+'</span><span class="vl" style="'+cls+'">'+v+' / 100</span></div>';
+  }
+  document.getElementById('sheetBody').innerHTML=body;
+  modal.classList.add('show');
+};
+document.getElementById('btnClose').onclick=function(){ modal.classList.remove('show'); };
+modal.onclick=function(e){ if(e.target===modal) modal.classList.remove('show'); };
+
+document.getElementById('btnNarr').onclick=function(){
+  S.narrPlus=!S.narrPlus;
+  this.classList.toggle('on',S.narrPlus);
+};
+
+/* =========================================================
+   模式列表
+   ========================================================= */
+var MODE_LIST=[
+  ['guild','群聊生存'],
+  ['defense','答辩 Boss'],
+  ['clue','身份拼图'],
+  ['card','卡牌桌游'],
+  ['tower','情绪防火墙'],
+  ['team','团队经营'],
+  ['flat','合租资源'],
+  ['stealth','潜行偷听'],
+  ['social','社交媒体'],
+  ['party','派对识别']
+];
+
+function buildModeBar(){
+  var el=document.getElementById('modeBar');
+  el.innerHTML='';
+  MODE_LIST.forEach(function(m){
+    var b=document.createElement('button');
+    b.className='chip'+(S.mode===m[0]?' active':'');
+    b.textContent=m[1];
+    b.onclick=function(){ enterMode(m[0]); };
+    b.dataset.id=m[0];
+    el.appendChild(b);
+  });
+}
+function markChips(){
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){
+    c.classList.toggle('active', c.dataset.id===S.mode);
+  });
+}
+
+/* =========================================================
+   通用收尾
+   ========================================================= */
+function costTable(){
+  var rows=[
+    ['体面','D',S.st.D],['关系','R',S.st.R],['任务','T',S.st.T],['真相','K',S.st.K]
+  ];
+  function word(k,v){
+    if(k==='D') return v>=70?'体面保住':(v>=45?'体面勉强':'体面滑落');
+    if(k==='R') return v>=15?'还能合作':(v>=-15?'礼貌性疏远':'关系破裂');
+    if(k==='T') return v>=70?'任务完成':(v>=45?'拖到死线':'任务失控');
+    return v>=70?'真相拼齐':(v>=40?'知道一半':'一无所知');
+  }
+  return '<div class="cost">'+rows.map(function(r){
+    return '<div><span class="l">'+r[0]+'</span><span class="v">'+word(r[1],r[2])+'</span></div>';
+  }).join('')+'</div>';
+}
+
+function ending(o){
+  S.locked=true;
+  turn({
+    tag:o.tag,
+    kicker:o.kicker||'结局',
+    title:o.title,
+    quote:null,
+    narr:o.narr||null,
+    extra:'<div class="endbody">'+o.body+costTable()+'</div>',
+    btns:[
+      {id:'__restart',label:'重开本关',hint:'reset'},
+      {id:'__nextmode',label:'换个模式',hint:'switch',ghost:true}
+    ],
+    kind:'end'
+  });
+}
+
+function dispatch(id){
+  if(id==='__restart'){ enterMode(S.mode); return; }
+  if(id==='__nextmode'){ showModeHint(); return; }
+  if(S.locked) return;
+  var m=MODES[S.mode];
+  if(m && m.act) m.act(id);
+}
+
+function showModeHint(){
+  S.locked=true;
+  turn({
+    tag:'模式切换',
+    title:'选一个模式，重新开局',
+    quote:null,
+    extra:'<div class="endbody"><p>顶部的模式条可以直接切换。每个模式独立记分，互不影响。</p></div>',
+    btns:[{id:'__restart',label:'留在这个模式重开',hint:'restart'}]
+  });
+}
+
+/* =========================================================
+   模式 1 · 群聊生存
+   ========================================================= */
+var GUILD_ACT = {
+  restate:{d:{FP:7,RP:-4,R:3,T:2,C:-3},
+    say:['林知遥：你复述就复述，别加你自己的理解。','林知遥：我说的是「外地视角」三个字，你别给我扣帽子。'],
+    narr:'复述没有让她闭嘴，但把她的句子钉在屏幕上，她只能补充，不能改口。'},
+  evidence:{d:{FP:9,BP:-5,C:-2,RP:-3},
+    say:['林知遥：你这个数据是几年前的？','林知遥：样本呢？不会是网上随便找的吧。'],
+    narr:'她开始审查证据的来源，而不是证据本身。这是她唯一还能守住的阵地。'},
+  need:{d:{FP:11,BP:-4,RP:-6,T:3},
+    say:['林知遥：我的需求很清楚啊，是审美层面的。','林知遥：你连我要什么都没搞懂，就先别做了。'],
+    narr:'「需求很清楚」，却一句具体要求都没说出口。'},
+  face:{d:{R:9,C:-6,BP:-4,T:4},
+    say:['林知遥：……行吧，你这个也不算完全不行。','林知遥：我不是针对你，我只是要求高。'],
+    narr:'给她台阶，她踩上去，顺便把自己解释成「要求高」。'},
+  silence:{d:{BP:7,C:5,T:1},
+    say:['林知遥：你怎么不说话了？是被我说中了？','林知遥：沉默也是一种态度啊。'],
+    narr:'沉默被她读成默认，而不是边界。'},
+  dm:{d:{R:4,FP:5,C:-2},
+    say:['林知遥：私聊说这些，你是怕群里人看见？'],
+    narr:'私聊把冲突藏进了两个人的对话框。成本没有消失，只是挪了位置。'},
+  third:{d:{RP:-8,R:-2,T:4,FP:3},
+    say:['林知遥：你叫人来评理？行啊，那就让人看看谁不讲理。'],
+    narr:'第三个人进场，她的音量立刻降了半格。'},
+  rule:{d:{C:-7,T:6,RP:-5,R:-2},
+    say:['林知遥：定规则？你这是给我立规矩吧。','林知遥：可以，那我也有规则。'],
+    narr:'规则一旦写进群里，就不再是谁嗓门大的问题了。'}
+};
+
+MODES.guild = {
+  states:['BP','T','R','C'],
+  start:function(){
+    this.round=1;
+    turn({
+      tag:'群聊生存 · 00 开场',
+      title:'小组作业群 · 4 人 · 晚上 10:47',
+      quote:[
+        '<span class="who">林知遥</span>',
+        '林知遥：不是，你先别急。你这个方案吧……也不能说错，就是蛮有「外地视角」的。上海这边不这样做的。你懂我意思吧？'
+      ],
+      narr:'她特意把「外地」两个字咬得很轻，但你听得很清楚。群里另外两个人还没回。',
+      d:{BP:6,FP:4,RP:5},
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    return [
+      {id:'restate',label:'复述确认',hint:'把她的意思复述一遍'},
+      {id:'evidence',label:'出示证据',hint:'甩出参考案例'},
+      {id:'need',label:'反问需求',hint:'你到底要什么'},
+      {id:'face',label:'给台阶',hint:'先给她一个位置'},
+      {id:'silence',label:'沉默',hint:'不接话'},
+      {id:'dm',label:'私聊她',hint:'把话挪到私窗'},
+      {id:'third',label:'@第三人',hint:'拉个人进来'},
+      {id:'rule',label:'定群规则',hint:'把规则写进群'},
+      {id:'leave',label:'离场',hint:'退出这场对话'}
+    ];
+  },
+  act:function(id){
+    if(S.st.BP>=100){ this.fail(); return; }
+    if(id==='leave'){ this.leave(); return; }
+    var a=GUILD_ACT[id]; if(!a) return;
+    var d=a.d, say=a.say.slice(), narr=a.narr;
+    if(id==='silence'||id==='leave') say=[];
+
+    // 她的追加反应
+    if(S.st.FP>=45 && Math.random()<0.7){
+      say.push('林知遥：'+pick(HER.shift));
+    }
+    if(S.st.FP>=65){
+      say.push('林知遥：'+pick(HER.disc));
+      var debunk = true;
+    }
+
+    this.round++;
+    var last = this.round>5;
+    if(last) { d.T=(d.T||0)+4; }
+
+    var extraNote = '';
+    if(S.narrPlus) extraNote = '她的语气在「不是」之后明显快了一拍——那通常是她最没底的时候。';
+
+    turn({
+      tag:'群聊生存 · 第 '+this.round+' 轮',
+      title: this.title(),
+      quote: say.length?['<span class="who">林知遥</span>'].concat(say):null,
+      narr: narr + (extraNote?' '+extraNote:''),
+      debunk: debunk,
+      d: d,
+      btns: last? null : this.actions()
+    });
+
+    if(last) this.conclude();
+  },
+  title:function(){
+    var t=['方案被否','证据对峙','需求拉锯','规则试探','死线前夜'][Math.min(this.round-2,4)]||'结束';
+    return '群聊 · '+t;
+  },
+  conclude:function(){
+    var T=S.st.T, R=S.st.R, C=S.st.C, BP=S.st.BP;
+    var kicker='结局 · 任务结算';
+    if(T>=70 && C<=40){
+      ending({tag:'群聊生存 · 结算', kicker:'结局 A · 她把方案接了过去',
+        title:'交付成功，但方法不对',
+        body:'<p>方案按时交了。她在群里最后只说了一句「行吧，先这样」，然后把自己在署名里的位置往前提了一格。</p><p>你没有吵赢，也不需要吵赢。任务完成，沟通成本被压到可接受的范围。</p><p><b>代价：</b>你花了五轮去管理一个人的情绪，而不是做那件真正要做的事。</p>',
+        narr:'赢的标准不是让她认错，是让事情往前走。'});
+    } else if(T>=50){
+      ending({tag:'群聊生存 · 结算', kicker:'结局 B · 拖到死线',
+        title:'东西交了，人废了',
+        body:'<p>提交前十分钟，群里还在讨论「上海这边到底怎么做」。方案勉强凑齐，PPT 停在第三页。</p><p>你记住了她的每一句反驳，却没记住自己原本要说什么。</p>',
+        narr:'沟通成本不会消失，它只会变成你熬夜的时间。'});
+    } else if(R>=-10){
+      ending({tag:'群聊生存 · 结算', kicker:'结局 C · 冷处理',
+        title:'群还在，人不说话了',
+        body:'<p>你退到群里最安静的位置。她不吵了，另外两个人也不说话了。</p><p>任务卡住了，但没有人再被消耗。这是一种止损，也是一种放弃。</p>',
+        narr:'沉默能挡住一句话，挡不住一个死线。'});
+    } else {
+      this.fail();
+    }
+  },
+  fail:function(){
+    ending({tag:'群聊生存 · 结算', kicker:'结局 D · 血压拉满',
+      title:'吵输吵赢都难受',
+      body:'<p>你在凌晨一点十七分打出了那段话，删掉，又打出来，最后发了出去。</p><p>对方回了一个「？」。你盯着这个问号看了很久，突然意识到：这场对话从一开始就不打算有结论。</p>',
+      narr:'血压到顶的时候，人不会再想解决问题，只想赢。'});
+  },
+  leave:function(){
+    ending({tag:'群聊生存 · 结算', kicker:'结局 E · 离场',
+      title:'你关掉了群消息',
+      body:'<p>你把群设成免打扰，去洗了个澡，回来发现方案还是那版，她还在等一个能反驳的对象。</p><p>离场不是失败，是承认这场对话没有产出。</p>',
+      narr:'有些对话的正确答案，是不参加。'});
+  }
+};
+
+/* =========================================================
+   模式 2 · 答辩 Boss 战
+   ========================================================= */
+var DEF_Q=[
+  {q:'你这个选题，是不是别人早就做烂了？', beat:'选题', tip:'她不是问选题，是在确认你有没有自己的位置。'},
+  {q:'数据来源呢？不会又是网上随便找的吧。', beat:'数据', tip:'这时候给来源，比解释动机有用。'},
+  {q:'你这个结论站不住，逻辑是断的。', beat:'结论', tip:'她要的不是更强硬的语气，是更短的因果链。'},
+  {q:'时间不够了，砍掉两页吧。', beat:'取舍', tip:'她开始抢你的控制权。'},
+  {q:'连 PPT 都做成这样，还谈什么落地？', beat:'收尾', tip:'最后一句通常是情绪，不是评审意见。'}
+];
+var DEF_ACT={
+  restate:{d:{FP:6,T:6,R:3}, txt:'把你的问题拆成两个，我确认一下：是选题重复，还是切入角度重复？'},
+  data:{d:{T:12,FP:8,BP:-3}, txt:'来源是三个：两份行业报告、一组自采样本，附在第十页。'},
+  need:{d:{FP:10,T:5,RP:-5}, txt:'如果这两页都要砍，您更希望保留结论还是保留方法？'},
+  face:{d:{R:8,T:4,C:-4}, txt:'您提的这个点我记下来了，答辩后我补一页说明。'},
+  push:{d:{FP:5,T:-4,BP:8,R:-5}, txt:'这一点我不认同，我的依据在第四页。'}
+};
+
+MODES.defense = {
+  states:['FP','T','R','BP'],
+  start:function(){
+    this.round=0; this.comp=0;
+    turn({
+      tag:'答辩 Boss 战 · 00',
+      title:'评审席 · 限时 8 分钟',
+      quote:['<span class="who">林知遥（互评人）</span>','林知遥：开始吧。我时间不多，你挑重点讲。'],
+      narr:'她坐在第二排，笔还没打开，先给你定了时限。',
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    return [
+      {id:'restate',label:'复述确认',hint:'把她的问题拆开'},
+      {id:'data',label:'上数据',hint:'报来源'},
+      {id:'need',label:'反问需求',hint:'把选择权递回去'},
+      {id:'face',label:'给台阶',hint:'先接住再补'},
+      {id:'push',label:'硬顶',hint:'直接反驳回去',ghost:true}
+    ];
+  },
+  act:function(id){
+    var a=DEF_ACT[id]; if(!a) return;
+    var q=DEF_Q[this.round];
+    var d=Object.assign({},a.d);
+    this.round++;
+    var say=['<span class="who">你</span>', a.txt];
+    var her;
+    if(id==='push'){ her='林知遥：你看，你还是在辩解。'; }
+    else if(id==='face'){ her='林知遥：……行，那你记得补。'; }
+    else if(S.st.FP>55){ her='林知遥：'+pick(HER.pick); }
+    else { her='林知遥：'+pick(HER.shift); }
+    say.push(her);
+
+    var nextQ = DEF_Q[this.round];
+    turn({
+      tag:'答辩 Boss 战 · 第 '+this.round+' 问',
+      title:'评审追问：'+q.beat,
+      quote:[
+        '<span class="who">林知遥</span>',
+        '林知遥：'+q.q
+      ].concat(['<span class="who">你的回应</span>',a.txt]),
+      narr:q.tip,
+      d:d,
+      btns: nextQ? this.actions():null
+    });
+
+    if(!nextQ) this.conclude();
+  },
+  conclude:function(){
+    var T=S.st.T, FP=S.st.FP, BP=S.st.BP;
+    if(T>=65){
+      ending({tag:'答辩 Boss 战 · 结算', kicker:'结局 · 通过',
+        title:'她挑不出致命伤',
+        body:'<p>八个问题，你接住了六个。她在评分表上写了一个不算低的分数，然后说「还有提升空间」——这是她能给的最高评价。</p>',
+        narr:'答辩的本质不是说服她，是让她找不到可以打断的地方。'});
+    } else if(T>=40){
+      ending({tag:'答辩 Boss 战 · 结算', kicker:'结局 · 勉强',
+        title:'过了，但被记住的是态度',
+        body:'<p>你过了。老师记下的评语是「回应尚可，情绪略急」。</p><p>她的挑刺没有击穿内容，只击穿了你的语速。</p>',
+        narr:'她真正赢下的，是你说话时的那半秒停顿。'});
+    } else {
+      ending({tag:'答辩 Boss 战 · 结算', kicker:'结局 · 被打断',
+        title:'你还没讲完，时间到了',
+        body:'<p>你花了大半时间在解释「我不是这个意思」。真正该讲的那两页，一直停在第二页。</p>',
+        narr:'反驳型人格最擅长的，是让你忘记自己要说什么。'});
+    }
+  }
+};
+
+/* =========================================================
+   模式 3 · 身份拼图
+   ========================================================= */
+var CLUES=[
+  {id:'c1',n:'朋友圈定位',k:12,text:'她的九宫格里，定位是「静安」。但其中一张的玻璃反光里，招牌写着「XX 大道」，那是郊区一个商场。',
+    her:'林知遥：你翻我朋友圈干嘛？'},
+  {id:'c2',n:'外卖袋',k:10,text:'桌角的外卖袋上印着一家连锁店，配送范围只覆盖外环外三个街道。',
+    her:'林知遥：那个袋子是别人的。'},
+  {id:'c3',n:'地铁线路',k:12,text:'她说「我家出门两站就到人民广场」。可你算了一下，从她常提的那个商场出发，是十一站。',
+    her:'林知遥：我说的是另一条线，你不懂。'},
+  {id:'c4',n:'方言口音',k:14,text:'她骂人时脱口而出的那句，是郊区片的调子。她自己顿了一下，立刻改成普通话。',
+    her:'林知遥：我口音怎么了？上海人不能有口音？'},
+  {id:'c5',n:'社团登记',k:12,text:'社团表格上，籍贯一栏她填的是外省，后面用涂改液盖了一层。',
+    her:'林知遥：那张表是别人填的。'},
+  {id:'c6',n:'她避开的区名',k:14,text:'你提起她住的那个区，她第一次没有反驳，只是把话题转到了咖啡店。',
+    her:'林知遥：那家店你根本没去过吧。'}
+];
+
+MODES.clue = {
+  states:['K','D','R','T'],
+  start:function(){
+    this.found=0; this.used={};
+    turn({
+      tag:'身份拼图 · 00',
+      title:'六个线索，一个坐标',
+      quote:['<span class="who">旁白</span>','她说自己是「从小在市区长大的老上海」。这句话她说得太顺了，顺得像背过。'],
+      narr:'你手上没有证据，只有六处对不上的地方。找到四处，就够你做一个决定。',
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    var self=this;
+    var b=[];
+    CLUES.forEach(function(c){
+      if(self.used[c.id]) return;
+      b.push({id:c.id,label:c.n,hint:'查看线索'});
+    });
+    if(this.found>=3){
+      b.push({id:'end',label:'摊牌',hint:'选择怎么处理',primary:true});
+    }
+    return b;
+  },
+  act:function(id){
+    if(id==='end'){ this.choose(); return; }
+    var c=null;
+    for(var i=0;i<CLUES.length;i++){ if(CLUES[i].id===id) c=CLUES[i]; }
+    if(!c||this.used[c.id]) return;
+    this.used[c.id]=true; this.found++;
+    var caught = this.found>=2 && Math.random()<0.55;
+    var d={K:c.k,D:-3,T:2};
+    if(caught) d.R=-6;
+    turn({
+      tag:'身份拼图 · 线索 '+this.found+'/6',
+      title:c.n,
+      quote:['<span class="who">你看到的</span>', c.text]
+        .concat(caught?['<span class="who">她</span>', c.her]:[]),
+      narr: caught? '她不是在解释这条线索，是在解释自己为什么需要它不存在。' : '线索不会说话，但它的位置会。',
+      d:d,
+      btns:null
+    });
+    // 下单后重新给行动
+    setTimeout(function(){
+      setBar(MODES.clue.actions());
+    },0);
+    setBar(this.actions());
+  },
+  choose:function(){
+    S.locked=false;
+    turn({
+      tag:'身份拼图 · 摊牌',
+      title:'你要怎么用这些线索',
+      quote:null,
+      narr:'拼图已经够了。真正的问题是：你要拿它做什么。',
+      extra:'',
+      btns:[
+        {id:'e_face',label:'给台阶',hint:'装作没看见'},
+        {id:'e_private',label:'私下对质',hint:'只有你们两个人'},
+        {id:'e_bound',label:'设边界',hint:'不揭穿，只划界'},
+        {id:'e_cover',label:'帮圆场',hint:'在群里替她补一句'},
+        {id:'e_public',label:'公开揭穿',hint:'把截图发群里',ghost:true}
+      ]
+    });
+    var self=this;
+    var wrap=function(fn){ return function(){ fn.call(self); }; };
+    this._end={
+      e_face:function(){
+        ending({tag:'身份拼图 · 结局 A', kicker:'给台阶', title:'你没有说出来',
+          body:'<p>你把那六条线索收进抽屉，第二天照常跟她对接方案。她依旧说「我们上海这边」，你也不再纠正。</p><p>关系没有破裂，真相留在了你这边。</p>',
+          narr:'知道真相不等于必须使用真相。有时候不用，才是成年人的处理。'});
+      },
+      e_private:function(){
+        ending({tag:'身份拼图 · 结局 B', kicker:'私下对质', title:'她沉默了很久',
+          body:'<p>你把那三条最硬的线索发给她，只问了一句「你为什么要这么说」。她隔了四十分钟回：「我只是不想被人看不起。」</p><p>那是这场游戏里她唯一一次没有反驳。</p>',
+          narr:'她要的从来不是上海，是不被小看。'});
+      },
+      e_bound:function(){
+        ending({tag:'身份拼图 · 结局 C', kicker:'设边界', title:'你只划了一条线',
+          body:'<p>你在群里发了一句：「方案按需求文档来，不按地域来。」没有提任何线索。</p><p>她愣了一下，没有再抬「上海这边」。任务推进了。</p>',
+          narr:'不揭穿也能止损——只要规则比她的身份更硬。'});
+      },
+      e_cover:function(){
+        ending({tag:'身份拼图 · 结局 D', kicker:'帮圆场', title:'你替她补了一句',
+          body:'<p>群里有人问她住哪个区，你抢在前面说「她住得挺远的，来回两小时」。她看了你一眼，那一眼里没有感谢，只有警惕。</p>',
+          narr:'替人圆场是善意，但善意也可能变成把柄。'});
+      },
+      e_public:function(){
+        ending({tag:'身份拼图 · 结局 E', kicker:'公开揭穿', title:'截图发出去了',
+          body:'<p>群里安静了十七分钟。然后她退群了。第二天，有人把这段对话转到了另一个群。</p><p>你拿到了真相，也拿到了一个再也不会跟你合作的人，和一条被你亲手点着的火。</p>',
+          narr:'公开处刑从来不是正义的终点，它只是把一个人的防御，换成了所有人的围观。'});
+      }
+    };
+  }
+};
+
+/* =========================================================
+   模式 4 · 卡牌桌游
+   ========================================================= */
+var HER_DECK=['否定','抓字眼','转移话题','装受害者','地域梗'];
+var PLAY_CARDS=[
+  {n:'证据', beats:['否定','抓字眼'], d:{FP:8,RP:-6,C:-3}, txt:'这条是我从文档第三页截的，你要看原文吗？'},
+  {n:'边界', beats:['转移话题','反问'], d:{C:-7,R:-2,T:4}, txt:'这句我不接。我们只谈这一件事。'},
+  {n:'复述', beats:['反问','抓字眼'], d:{FP:6,R:3,C:-3}, txt:'我确认一下你的意思：你是说这个方向不行，对吧？'},
+  {n:'幽默', beats:['装受害者'], d:{BP:-6,FP:5,R:4}, txt:'行，这局我认输，你赢了，我们可以开始干活了吗？'},
+  {n:'离场', beats:['地域梗','装受害者'], d:{C:-8,T:2,R:-3}, txt:'（合上电脑）今天先到这儿。'},
+  {n:'拉第三人', beats:['地域梗','否定'], d:{RP:-7,R:-1,T:3}, txt:'@周舟 你来定一下，这版到底用不用。'},
+  {n:'沉默', beats:[], d:{BP:6,C:3}, txt:'（不回）'}
+];
+
+function drawHand(n){
+  var pool=PLAY_CARDS.slice();
+  var hand=[];
+  for(var i=0;i<n&&pool.length;i++){
+    hand.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  }
+  return hand;
+}
+
+MODES.card = {
+  states:['RP','FP','C','R'],
+  start:function(){
+    this.round=0; this.hand=drawHand(4);
+    turn({
+      tag:'卡牌桌游 · 00',
+      title:'对面先手：否定',
+      quote:['<span class="who">林知遥</span>','林知遥：不是，你这套东西，我们这边根本不这么做。'],
+      narr:'她把「否定」拍在桌上。轮到你出牌。',
+      extra:this.handHtml(),
+      btns:this.actions()
+    });
+  },
+  handHtml:function(){
+    var self=this;
+    return '<div class="note">你的手牌：'+this.hand.map(function(c){return c.n;}).join(' / ')+'</div>';
+  },
+  actions:function(){
+    var self=this;
+    return this.hand.map(function(c,idx){
+      return {id:'c'+idx,label:c.n,hint:'出这张牌'};
+    }).concat([{id:'draw',label:'抽一张',hint:'换手牌',ghost:true}]);
+  },
+  act:function(id){
+    if(id==='draw'){
+      this.hand=drawHand(4);
+      setBar(this.actions());
+      return;
+    }
+    var idx=parseInt(id.slice(1),10);
+    var card=this.hand[idx]; if(!card) return;
+    var her=HER_DECK[this.round % HER_DECK.length];
+    var beat = card.beats.indexOf(her)>=0;
+    var d=Object.assign({},card.d);
+    if(beat){ d.FP=(d.FP||0)+4; d.RP=(d.RP||0)-4; } else { d.RP=(d.RP||0)+4; d.FP=(d.FP||0)-2; d.C=(d.C||0)+4; }
+
+    var say=[];
+    if(beat){
+      say.push('林知遥：……你这不是在跟我辩，你是在走流程。');
+    } else {
+      say.push('林知遥：'+pick(HER.shift));
+    }
+    if(her==='地域梗'){ say.push('林知遥：'+pick(HER.disc)); }
+
+    this.round++;
+    turn({
+      tag:'卡牌桌游 · 第 '+this.round+' 回合',
+      title:'她出：'+her+' ／ 你出：'+card.n,
+      quote:['<span class="who">你</span>',card.txt].concat(say),
+      narr: beat? '克制关系的牌，只有在对方真出这张的时候才算数。' : '你出了一张不对路的牌，它只会让她更确定自己在赢。',
+      debunk: her==='地域梗',
+      d:d,
+      btns:null
+    });
+
+    if(this.round>=5){ this.conclude(); return; }
+    this.hand=drawHand(4);
+    var self=this;
+    setTimeout(function(){ setBar(MODES.card.actions()); },120);
+    setBar(this.actions());
+  },
+  conclude:function(){
+    var RP=S.st.RP, FP=S.st.FP, C=S.st.C;
+    if(RP<=30 && C<=45){
+      ending({tag:'卡牌桌游 · 结算', kicker:'结算', title:'反驳值被打空',
+        body:'<p>她的牌出完了。第五回合她手里只剩下「沉默」——那张牌她一直不肯打。</p><p>你没赢，她也没输；但桌面上的话，终于回到了事情本身。</p>',
+        narr:'反驳是一种需要对手的表演。你不接戏，她就演不下去。'});
+    } else if(C<=70){
+      ending({tag:'卡牌桌游 · 结算', kicker:'结算', title:'牌打完了，事没动',
+        body:'<p>你们把五种牌都过了一遍。沟通成本降了一点，任务进度一点没涨。</p>',
+        narr:'有些对话的作用只是把时间花掉。'});
+    } else {
+      ending({tag:'卡牌桌游 · 结算', kicker:'结算', title:'沟通成本爆表',
+        body:'<p>第五回合结束，你发现自己忘了最开始为什么要坐下。</p>',
+        narr:'沟通成本到顶的时候，输赢已经不重要了，重要的是你今晚还睡不睡。'});
+    }
+  }
+};
+
+/* =========================================================
+   模式 5 · 情绪防火墙（塔防）
+   ========================================================= */
+var WAVES=[
+  {kind:'否定',power:14,label:'第一波 · 否定'},
+  {kind:'反问',power:18,label:'第二波 · 反问'},
+  {kind:'抓字眼',power:22,label:'第三波 · 抓字眼'},
+  {kind:'装受害者',power:26,label:'第四波 · 装受害者'},
+  {kind:'地域梗',power:32,label:'第五波 · 地域梗'}
+];
+var TOWERS=[
+  {n:'冷静塔',kinds:['否定','反问'],cost:0,d:'先吸一口气再回答'},
+  {n:'边界塔',kinds:['转移话题','反问'],cost:0,d:'只谈这一件事'},
+  {n:'证据塔',kinds:['抓字眼','地域梗'],cost:0,d:'把原文贴出来'},
+  {n:'幽默塔',kinds:['装受害者'],cost:0,d:'把攻击变成段子'},
+  {n:'离场塔',kinds:['地域梗'],cost:0,d:'中止对话'}
+];
+
+MODES.tower = {
+  states:['BP','RP','C'],
+  start:function(){
+    this.wave=0; this.built=[];
+    turn({
+      tag:'情绪防火墙 · 00',
+      title:'她的句子会连成波次',
+      quote:['<span class="who">旁白</span>','接下来五分钟，她会一句接一句。你只有五个塔位，每个塔只能用一次。'],
+      narr:'漏掉的句子会直接变成血压。',
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    var self=this; var b=[];
+    TOWERS.forEach(function(t){
+      if(self.built.indexOf(t.n)>=0) return;
+      b.push({id:'t_'+t.n,label:t.n,hint:t.d});
+    });
+    return b;
+  },
+  act:function(id){
+    var name=id.replace('t_','');
+    var t=null;
+    TOWERS.forEach(function(x){ if(x.n===name) t=x; });
+    if(!t) return;
+    var w=WAVES[this.wave];
+    this.built.push(t.n);
+    this.regress=true;
+    var hit = t.kinds.indexOf(w.kind)>=0;
+    var d;
+    if(hit){ d={BP:-w.power*0.5,RP:-3,C:-2}; }
+    else { d={BP:w.power*0.75}; }
+    this.wave++;
+    turn({
+      tag:'情绪防火墙 · 波次 '+this.wave+'/5',
+      title:w.label,
+      quote:['<span class="who">来句</span>','林知遥：'+this.lineFor(w.kind)],
+      narr: hit? '塔接住了这一波。句子落在墙上，碎成了情绪，没能落到你身上。' : '这一波穿过去了。你能感觉到太阳穴在跳。',
+      d:d,
+      btns: this.wave>=5||S.st.BP>=100? null : this.actions()
+    });
+    if(S.st.BP>=100){ this.conclude(true); return; }
+    if(this.wave>=5){ this.conclude(false); }
+  },
+  lineFor:function(k){
+    if(k==='否定') return '不是，你这个思路从根上就歪了。';
+    if(k==='反问') return '你这逻辑，自己听着不觉得奇怪吗？';
+    if(k==='抓字眼') return '你刚才说的是「尽量」，现在又说是「必须」？';
+    if(k==='装受害者') return '算了，我说什么你都要杠，你开心就好。';
+    return '乡毋宁也来教上海人做事了？';
+  },
+  conclude:function(dead){
+    if(dead){
+      ending({tag:'情绪防火墙 · 结算', kicker:'结局 · 阵地失守',
+        title:'吵输吵赢都难受',
+        body:'<p>血压到顶的那一刻，你其实已经不记得她在说什么了。你只想让她停下来。</p><p>防火墙不是用来赢的，是用来让你还剩下一点力气去做别的事。</p>',
+        narr:'真正的防线是：知道哪些句子不值得回应。'});
+    } else {
+      var BP=S.st.BP;
+      ending({tag:'情绪防火墙 · 结算', kicker:'结局 · 扛住了',
+        title: BP>=70? '扛住了，但很累':'防线没破',
+        body:'<p>五波打完。她还在说，但你已经能一边听一边做自己的事了。</p><p>你没有说服她，也不打算说服她。</p>',
+        narr:'情绪防火墙的最高配置，是「离场塔」。'});
+    }
+  }
+};
+
+/* =========================================================
+   模式 6 · 团队经营
+   ========================================================= */
+var TEAM_TASKS=['数据整理','文案初稿','联系场地','做 PPT','交叉复核'];
+var TEAM_MOVES={
+  praise:{d:{R:7,T:4,C:-4},txt:'这段你做得比我细，数据这块还是你来定。'},
+  dm:{d:{R:2,T:5,FP:5,C:-3},txt:'（私聊）群里我不说，这版今晚得定，你看能不能先交个能用的。'},
+  rule:{d:{T:9,C:-6,R:-2},txt:'我把规则写进文档了：谁负责哪块、什么时候交、改几次。'},
+  third:{d:{R:-1,T:6,RP:-5},txt:'@周舟 这块你们俩对一下，我只要结果。'},
+  swap:{d:{T:4,R:-4},txt:'你要是不想做这块，我们换一下，你做复核。'},
+  self:{d:{T:7,BP:8,R:3},txt:'行，这块我自己兜。'}
+};
+MODES.team = {
+  states:['T','R','BP','C'],
+  start:function(){
+    this.round=0; this.assigned=0;
+    turn({
+      tag:'团队经营 · 00',
+      title:'你是组长，她是组员',
+      quote:['<span class="who">你</span>','你：今天先把数据整理出来，明天上午对一版。','<span class="who">林知遥</span>','林知遥：这个分工本身就有问题吧？为什么是我做数据？'],
+      narr:'第一句派活，就被顶了回来。士气不是靠说服涨的。',
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    return [
+      {id:'praise',label:'公开认可',hint:'先给她一个位置'},
+      {id:'dm',label:'私聊对质',hint:'把压力放到私窗'},
+      {id:'rule',label:'规则文档',hint:'写下来，不争论'},
+      {id:'third',label:'拉第三方',hint:'引入见证人'},
+      {id:'swap',label:'换任务',hint:'避开正面冲突'},
+      {id:'self',label:'自己兜底',hint:'你多做一份'}
+    ];
+  },
+  act:function(id){
+    var m=TEAM_MOVES[id]; if(!m) return;
+    var d=Object.assign({},m.d);
+    this.round++;
+    turn({
+      tag:'团队经营 · 第 '+this.round+' 轮',
+      title:'任务：'+TEAM_TASKS[(this.round-1)%TEAM_TASKS.length],
+      quote:['<span class="who">你</span>',m.txt,'<span class="who">林知遥</span>','林知遥：'+pick(HER.shift.concat(['……那我先按这个做。']))],
+      narr: id==='self'? '你替她把活干了，她不会因此感谢你，只会觉得这本来就该你干。'
+        : (id==='praise'? '公开认可对反驳型人格有效，因为她要的正是那个位置。':'她的音量跟你的规则强度成反比。'),
+      d:d,
+      btns: this.round>=5? null : this.actions()
+    });
+    if(this.round>=5) this.conclude();
+  },
+  conclude:function(){
+    var T=S.st.T,R=S.st.R,BP=S.st.BP;
+    if(T>=65 && R>=0){
+      ending({tag:'团队经营 · 结算', kicker:'结算', title:'交付了，团队还在',
+        body:'<p>项目按时交付。她最后交的那版数据，比她自己承认的要好。</p><p>你没有改变她的性格，你只是把她的火力对准了任务。</p>',
+        narr:'管理不是让所有人喜欢你，是让事情在失控之前落地。'});
+    } else if(T>=45){
+      ending({tag:'团队经营 · 结算', kicker:'结算', title:'东西交了，人散了',
+        body:'<p>你在最后一个晚上补完了她的那份。群里没人说话。</p>',
+        narr:'一个人兜底，团队就会一直需要有人兜底。'});
+    } else if(BP>=80){
+      ending({tag:'团队经营 · 结算', kicker:'结算', title:'你在群里发了火',
+        body:'<p>你把那句「你到底做不做」发了出去。她退群了，项目停了三天。</p>',
+        narr:'组长最贵的成本，是当众失控。'});
+    } else {
+      ending({tag:'团队经营 · 结算', kicker:'结算', title:'拖垮了',
+        body:'<p>每次派活都要先打一场辩论。五轮下来，活没动，人先累。</p>',
+        narr:'被拖垮的团队，通常不是没人能干，是没人想先低头。'});
+    }
+  }
+};
+
+/* =========================================================
+   模式 7 · 合租资源管理
+   ========================================================= */
+var FLAT_EVENTS=[
+  {id:'f1',n:'水电费',ask:'这个月水电 380，按人头 95 一人。',excuse:'我上个月有十天不在，凭什么摊？',doc:'合同附件写明：按人头均摊，不论居住天数。'},
+  {id:'f2',n:'垃圾分类',ask:'这周的厨余是你没倒。',excuse:'我那天忙，而且我垃圾里没多少厨余。',doc:'群公告第三条：值日表轮转，当日不清由下一人代清，费用自负。'},
+  {id:'f3',n:'外卖堆积',ask:'门口的外卖盒堆了三天了。',excuse:'那不是我一个人的。',doc:'监控截图：三个订单签收人都是同一个名字。'},
+  {id:'f4',n:'带朋友过夜',ask:'你朋友住了四晚，水电网都涨了。',excuse:'我朋友又不是外人，你也太计较了吧。',doc:'合同：非签约住户连续留宿超过两晚，需提前报备并分摊。'},
+  {id:'f5',n:'群公告',ask:'我们要不要把规则重新贴一遍？',excuse:'贴公告有用吗？你就是想针对我。',doc:'群公告置顶 12 条，其中 4 条是她提的。'}
+];
+var FLAT_MOVES={
+  contract:{d:{C:-8,T:5,R:-3},txt:'合同附件我拍给你了，第三条。'},
+  notice:{d:{C:-6,T:4,RP:-4},txt:'我把这条贴群公告了，不是针对谁，是以后都按这个来。'},
+  proof:{d:{C:-7,T:3,FP:6},txt:'这是截图，你自己看。'},
+  yield:{d:{R:6,C:6,BP:5},txt:'……行，这次我来。'},
+  third:{d:{T:3,R:-2,RP:-5},txt:'@室友 你们说这钱怎么分？'}
+};
+MODES.flat = {
+  states:['C','R','BP','T'],
+  start:function(){
+    this.round=0;
+    turn({
+      tag:'合租资源 · 00',
+      title:'三室一厅 · 第 4 个月',
+      quote:['<span class="who">旁白</span>','她嘴上从不占便宜，账上从不吃亏。'],
+      narr:'合租的战场没有观众，只有账单。',
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    return [
+      {id:'contract',label:'出示合同',hint:'条款比嗓门硬'},
+      {id:'notice',label:'贴群公告',hint:'把个案变成规则'},
+      {id:'proof',label:'摆证据',hint:'截图/签收单'},
+      {id:'third',label:'拉室友评理',hint:'引入第三方'},
+      {id:'yield',label:'忍这次',hint:'你付了'}
+    ];
+  },
+  act:function(id){
+    var m=FLAT_MOVES[id]; if(!m) return;
+    var e=FLAT_EVENTS[this.round];
+    var d=Object.assign({},m.d);
+    this.round++;
+    turn({
+      tag:'合租资源 · 第 '+this.round+' 件事',
+      title:e.n,
+      quote:['<span class="who">你</span>',e.ask,
+             '<span class="who">林知遥</span>',e.excuse]
+        .concat(['<span class="who">你</span>',m.txt]),
+      narr: id==='yield'? '你替她付了这次。她记住了这个价格，下次会用同样的方式再试一次。'
+        : '规则的好处是：它不需要你每次都赢，只需要你每次都引用。',
+      d:d,
+      btns:this.round>=5? null : this.actions()
+    });
+    if(this.round>=5) this.conclude();
+  },
+  conclude:function(){
+    var C=S.st.C,R=S.st.R,BP=S.st.BP;
+    if(C<=45){
+      ending({tag:'合租资源 · 结算', kicker:'结算', title:'账清了，日子还能过',
+        body:'<p>规则贴完之后，她抬杠的次数少了一半——不是因为服气，是因为她知道这次没有空子。</p>',
+        narr:'合租里最有效的沟通，是一份大家都签过字的纸。'});
+    } else if(R>=-15){
+      ending({tag:'合租资源 · 结算', kicker:'结算', title:'没吵，但都记着',
+        body:'<p>你们没有再为钱吵架，只是开始各自做饭、各自倒垃圾、各自关灯。</p>',
+        narr:'冷战也是沟通成本，只是分期付款。'});
+    } else {
+      ending({tag:'合租资源 · 结算', kicker:'结算', title:'押金和关系一起没了',
+        body:'<p>最后一个月的账单僵住了。她搬走那天，谁都没说再见。</p>',
+        narr:'有些账算清了，人就算不清了。'});
+    }
+  }
+};
+
+/* =========================================================
+   模式 8 · 潜行偷听
+   ========================================================= */
+var STEALTH_BEATS=[
+  {id:'s1',place:'宿舍走廊',line:'电话那头：「……我跟你讲，我从小就在静安长大的，那边我熟得很。」',real:'背景音里有地铁报站：XX 路，往 XX 方向。'},
+  {id:'s2',place:'咖啡店',line:'电话那头：「我妈说下个月房租又要涨，郊区那边就这样。」',real:'她自己顿了半秒，改口：「我是说我朋友住那边。」'},
+  {id:'s3',place:'楼梯间',line:'电话那头：「你别跟她们说啊，我身份证不是 310 开头，她们会看不起我的。」',real:'说完她压低声音，往走廊看了一眼。'}
+];
+MODES.stealth = {
+  states:['K','BP','R'],
+  start:function(){
+    this.beat=0;
+    turn({
+      tag:'潜行偷听 · 00',
+      title:'宿舍走廊 · 晚上 11:20',
+      quote:['<span class="who">旁白</span>','她在阳台打电话。你本来只是路过。'],
+      narr:'偷听是这场游戏里最不体面的动作。你可以现在就走。',
+      btns:[
+        {id:'go',label:'贴墙靠近',hint:'开始偷听',primary:true},
+        {id:'quit',label:'回房间',hint:'放弃线索',ghost:true}
+      ]
+    });
+  },
+  actions:function(){ return [{id:'go',label:'贴墙靠近',hint:'听下一段'}]; },
+  act:function(id){
+    if(id==='quit'){
+      ending({tag:'潜行偷听 · 结算', kicker:'结局', title:'你回房间了',
+        body:'<p>你什么都没听到，也什么都没弄脏。</p>',
+        narr:'有些真相，不拿到反而更轻松。'});
+      return;
+    }
+    if(id!=='go') return;
+    var b=STEALTH_BEATS[this.beat]; if(!b) return;
+    this.beat++;
+    turn({
+      tag:'潜行偷听 · 片段 '+this.beat+'/3',
+      title:b.place,
+      quote:['<span class="who">她（电话）</span>',b.line,'<span class="who">你听到的第二层</span>',b.real],
+      narr:'她说的话有第二层，第二层才是真的。',
+      d:{K:18,R:-1},
+      btns:null
+    });
+    var self=this;
+    if(this.beat>=3){ setTimeout(function(){ self.qte(); },120); }
+    else { setBar(this.actions()); }
+  },
+  qte:function(){
+    var self=this;
+    var wrap=document.createElement('article');
+    wrap.className='card';
+    wrap.innerHTML='<div class="tag">潜行偷听 · QTE</div>'
+      + '<div class="h">她突然转身了</div>'
+      + '<div class="narr">走廊的声控灯亮了。你要在被看见之前，把表情收好。</div>'
+      + '<div class="qte"><div class="track"><div class="zone"></div><div class="marker"></div></div>'
+      + '<div class="hintline">在绿色区域内点击「装作路过」，三次机会。</div></div>';
+    stage.appendChild(wrap);
+    window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+    setBar([{id:'__qte',label:'装作路过',hint:'点击',primary:true}]);
+
+    var track=wrap.querySelector('.track');
+    var marker=wrap.querySelector('.marker');
+    var zone=wrap.querySelector('.zone');
+    var zStart=58, zW=16;
+    zone.style.left=zStart+'%'; zone.style.width=zW+'%';
+    var pos=0, dir=1, tries=3, running=true;
+    var speed=2.2;
+    function loop(){
+      if(!running) return;
+      pos+=dir*speed;
+      if(pos>100){pos=100;dir=-1;}
+      if(pos<0){pos=0;dir=1;}
+      marker.style.left=pos+'%';
+      requestAnimationFrame(loop);
+    }
+    loop();
+    MODES.stealth._qteClick=function(){
+      if(!running) return;
+      var hit = pos>=zStart && pos<=zStart+zW;
+      turnsLeftCheck(hit);
+    };
+    function turnsLeftCheck(hit){
+      tries--;
+      if(hit){
+        running=false;
+        MODES.stealth.qteResult(true);
+      } else if(tries<=0){
+        running=false;
+        MODES.stealth.qteResult(false);
+      } else {
+        // 缩小区域
+        zW=Math.max(6,zW-3); zStart=Math.max(4,zStart+(Math.random()*10-5));
+        zone.style.left=zStart+'%'; zone.style.width=zW+'%';
+        speed+=0.6;
+        var h=wrap.querySelector('.hintline');
+        if(h) h.textContent='没抓住。还剩 '+tries+' 次机会。区域在缩小。';
+      }
+    }
+  },
+  qteResult:function(hit){
+    if(hit){
+      turn({
+        tag:'潜行偷听 · QTE 成功',
+        title:'她看了你一眼，没认出你',
+        quote:['<span class="who">林知遥</span>','林知遥：这么晚还不睡？'],
+        narr:'你点了下头，走过去。她没有继续追问——因为追问比装作没看见更贵。',
+        d:{K:8,BP:-2},
+        btns:null
+      });
+      var self=this;
+      setTimeout(function(){ self.finale(); },120);
+      setBar([]);
+    } else {
+      turn({
+        tag:'潜行偷听 · QTE 失败',
+        title:'她叫住了你',
+        quote:['<span class="who">林知遥</span>','林知遥：你站这儿多久了？'],
+        narr:'这时候任何解释都像解释。',
+        btns:[
+          {id:'q1',label:'装路人',hint:'我找 Wi-Fi 信号'},
+          {id:'q2',label:'反问',hint:'你打电话这么大声'},
+          {id:'q3',label:'坦白',hint:'我听到了'}
+        ]
+      });
+      setBar([
+        {id:'q1',label:'装路人',hint:'我找 Wi-Fi 信号'},
+        {id:'q2',label:'反问',hint:'你打电话这么大声'},
+        {id:'q3',label:'坦白',hint:'我听到了'}
+      ]);
+    }
+  },
+  finale:function(){
+    var K=S.st.K;
+    turn({
+      tag:'潜行偷听 · 结算',
+      title:'你知道她最怕什么了',
+      quote:null,
+      narr:'她怕的不是郊区，是被看见是郊区。',
+      extra:'',
+      btns:[
+        {id:'f_keep',label:'装作没听到',hint:'尊重隐私'},
+        {id:'f_tell',label:'告诉室友',hint:'信息流通'},
+        {id:'f_use',label:'下次用来反击',hint:'当作武器',ghost:true}
+      ]
+    });
+    var self=this;
+    MODES.stealth._fin={};
+    var setFin=function(){
+      setBar([
+        {id:'f_keep',label:'装作没听到',hint:'尊重隐私'},
+        {id:'f_tell',label:'告诉室友',hint:'信息流通'},
+        {id:'f_use',label:'下次用来反击',hint:'当作武器',ghost:true}
+      ]);
+    };
+    setFin();
+  }
+};
+
+/* =========================================================
+   模式 9 · 社交媒体
+   ========================================================= */
+var SOCIAL_POSTS=[
+  {n:'第 1 天',mine:'今天把方案改到第四版，终于能看了。',comment:'第四版？我身边没人会改到第四版，一般第二版就该定了吧。'},
+  {n:'第 2 天',mine:'打卡了那家新开的展，值得去。',comment:'这个展上海本地人早就不去了，你去的应该是游客场。'},
+  {n:'第 3 天',mine:'这周终于把论文投出去了。',comment:'投出去和能中是两回事，别急着发喜报。'},
+  {n:'第 4 天',mine:'谢谢大家，我拿到一个实习面试。',comment:'实习？哪个公司啊，别是那种交钱就能进的。'}
+];
+MODES.social = {
+  states:['P','BP','R'],
+  start:function(){
+    this.round=0;
+    turn({
+      tag:'社交媒体模拟 · 00',
+      title:'你的主页',
+      quote:['<span class="who">旁白</span>','你发了一条日常。三分钟后，评论区出现了她。'],
+      narr:'公开平台上的抬杠，成本是按倍数算的。',
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    return [
+      {id:'reply',label:'回怼',hint:'正面接'},
+      {id:'ignore',label:'忽略',hint:'不回复'},
+      {id:'pin',label:'置顶解释',hint:'把话讲清楚'},
+      {id:'shot',label:'截图存证',hint:'不公开'},
+      {id:'block',label:'拉黑',hint:'切断'}
+    ];
+  },
+  act:function(id){
+    var p=SOCIAL_POSTS[this.round]; if(!p) return;
+    var moves={
+      reply:{d:{P:12,BP:9,R:-8},txt:'我不需要向你证明第四版合不合理。'},
+      ignore:{d:{P:3,BP:5,R:0},txt:'（没有回复）'},
+      pin:{d:{P:-6,BP:-2,R:2,T:2},txt:'补充说明：这版是甲方要求改的，不是我闲。'},
+      shot:{d:{P:2,BP:-4,K:4},txt:'（截图，存进相册，没有发出来）'},
+      block:{d:{P:-9,BP:-6,R:-6},txt:'（已拉黑）'}
+    };
+    var m=moves[id]; if(!m) return;
+    this.round++;
+    var extra='';
+    if(S.narrPlus && id==='reply') extra='回怼的每一句，都会被她截图，变成另一个群的素材。';
+    turn({
+      tag:'社交媒体模拟 · 第 '+this.round+' 天',
+      title:p.n,
+      quote:['<span class="who">你发的</span>',p.mine,'<span class="who">评论区</span>','林知遥：'+p.comment],
+      narr: id==='shot'? '截图是对抗网暴最有效的动作——前提是你不发出去。'
+        : (id==='block'? '拉黑不是认输，是把这场公开处刑的门关上。':'平台的推荐机制偏爱争吵，你的每一次回复都在帮它。')
+        + (extra?' '+extra:''),
+      debunk: S.st.P>=60,
+      d:m.d,
+      btns: this.round>=4? null : this.actions()
+    });
+    if(this.round>=4) this.conclude();
+  },
+  conclude:function(){
+    var P=S.st.P, BP=S.st.BP;
+    if(P<=40){
+      ending({tag:'社交媒体模拟 · 结算', kicker:'结算', title:'评论区安静了',
+        body:'<p>你的主页恢复了正常。她没有再来，因为这里已经没有她的观众。</p><p>你把那条截保留在相册里，没有用。</p>',
+        narr:'不回应也是一种回应，而且是最省成本的那种。'});
+    } else if(P<=70){
+      ending({tag:'社交媒体模拟 · 结算', kicker:'结算', title:'你被围观了一下',
+        body:'<p>那条评论被顶到了热评。有人站你，有人站她。第四天，热度自己掉了。</p>',
+        narr:'舆情的半衰期比愤怒短。'});
+    } else {
+      ending({tag:'社交媒体模拟 · 结算', kicker:'结算', title:'你成了素材',
+        body:'<p>你的回复被截图，配上一句「现在的年轻人真玻璃心」，转进了另一个群。</p><p>你赢下了那一条评论，输掉了整个语境。</p>',
+        narr:'公开平台的争吵，奖品是被人转发。'});
+    }
+  }
+};
+
+/* =========================================================
+   模式 10 · 派对识别
+   ========================================================= */
+var PARTY_ROUNDS=[
+  {n:'第 1 轮 · 破冰',lines:[
+    {p:'A 组',t:'我们先按流程过一遍吧，谁有异议现在说。'},
+    {p:'B 组',t:'这个流程不太行吧，我参加过的都不是这么做的。'},
+    {p:'C 组',t:'都行，你们定，我配合。'},
+    {p:'D 组',t:'先说清楚目标，不然流程没意义。'}
+  ],who:'B'},
+  {n:'第 2 轮 · 分工',lines:[
+    {p:'A 组',t:'那我来做物料，我熟。'},
+    {p:'B 组',t:'为什么又是我做对接？这不合理吧。'},
+    {p:'C 组',t:'我可以补位，缺什么说。'},
+    {p:'D 组',t:'按能力分，别按谁先开口分。'}
+  ],who:'B'},
+  {n:'第 3 轮 · 复盘',lines:[
+    {p:'A 组',t:'这次时间不够，主要卡在物料。'},
+    {p:'B 组',t:'不能这么说吧，是有人一直拖。'},
+    {p:'C 组',t:'下次提前两天定稿就行。'},
+    {p:'D 组',t:'结论先记下来，别追责。'}
+  ],who:'B'}
+];
+MODES.party = {
+  states:['FP','R','T'],
+  start:function(){
+    this.round=0; this.score=0; this.hits=0;
+    turn({
+      tag:'派对识别 · 00',
+      title:'六人合作任务 · 其中一个是干扰者',
+      quote:['<span class="who">旁白</span>','任务是搭一个快闪展。四个人里，有一个人每句话都在把话题拽回自己身上。'],
+      narr:'找出她，比跟她吵重要。',
+      btns:this.actions()
+    });
+  },
+  actions:function(){
+    var r=PARTY_ROUNDS[this.round]; if(!r) return [];
+    var b=r.lines.map(function(l){ return {id:'p_'+l.p.charAt(0),label:l.p+'：'+l.t.slice(0,14)+'…',hint:'指认这一位'}; });
+    return b;
+  },
+  act:function(id){
+    var r=PARTY_ROUNDS[this.round]; if(!r) return;
+    var choose=id.slice(2);
+    var ok = choose===r.who;
+    if(ok){ this.hits++; this.score+=2; } else { this.score-=1; }
+    this.round++;
+    turn({
+      tag:'派对识别 · 第 '+this.round+' 轮',
+      title:r.n,
+      quote:r.lines.map(function(l){ return '<span class="who">'+l.p+'</span>'+l.t; }),
+      narr: ok? '认对了。她不是不同意流程，她是不允许流程绕过她。' : '认错了。真正在抬杠的那个人，刚刚什么都没说——她在等你开口。',
+      d:{FP: ok?8:-4, R: ok?2:-3, T: ok?3:0},
+      btns: this.round>=3? null : this.actions()
+    });
+    if(this.round>=3) this.final();
+  },
+  final:function(){
+    S.locked=false;
+    turn({
+      tag:'派对识别 · 收尾',
+      title:'你认出了她。然后呢？',
+      quote:null,
+      narr:'识别只是第一步，处理方式才决定这场合作还做不做得下去。',
+      btns:[
+        {id:'x_face',label:'给台阶',hint:'把话接住，不点破'},
+        {id:'x_bound',label:'设边界',hint:'流程归流程'},
+        {id:'x_third',label:'拉第三人',hint:'引入组长'}
+      ]
+    });
+    var self=this;
+    var map={
+      x_face:{d:{R:8,T:5},title:'你把话接住了',body:'<p>你说「你这个顾虑是对的，我们把它写进风险清单」。她愣了一下，然后真的开始提具体风险。</p>',narr:'给她一个位置，她就不再需要靠反驳来占位置。'},
+      x_bound:{d:{T:8,R:-2},title:'你把线划清了',body:'<p>你在白板上写了三行流程，说「有异议写在后面，我们一条条过」。她试了两次没插进来，第三次开始按顺序说话。</p>',narr:'规则是给反驳型人格准备的减速带。'},
+      x_third:{d:{T:6,R:0},title:'你把组长拉进来了',body:'<p>组长只说了一句「按这个来」，她的话立刻少了一半，但眼神一直停在你身上。</p>',narr:'借来的权威有效，但记账的人是你。'}
+    };
+    setBar([
+      {id:'x_face',label:'给台阶',hint:'把话接住，不点破'},
+      {id:'x_bound',label:'设边界',hint:'流程归流程'},
+      {id:'x_third',label:'拉第三人',hint:'引入组长'}
+    ]);
+    MODES.party._proceed=function(id){
+      var m=map[id]; if(!m) return;
+      apply(m.d);
+      ending({tag:'派对识别 · 结算', kicker:'结算 · 命中 '+self.hits+'/3', title:m.title,
+        body:m.body+'<p>三轮里你认对了 '+self.hits+' 次。'+(self.hits===3?'一次都没看错。':'她有几句话，你还是没来得及分辨。')+'</p>',
+        narr:m.narr});
+    };
+  }
+};
+
+/* =========================================================
+   统一 act 分发（处理跨模式的特殊 id）
+   ========================================================= */
+function realAct(modeId,id){
+  var m=MODES[modeId];
+  if(modeId==='clue' && id.indexOf('e_')===0 && m._end && m._end[id]){ m._end[id](); return; }
+  if(modeId==='stealth'){
+    if(id.indexOf('q')===0 && id.length===2){
+      // QTE 失败后的三种解释
+      var txt = id==='q1'? '你：我找 Wi-Fi 信号。' : (id==='q2'? '你：你打电话这么大声。' : '你：我听到了。');
+      var d = id==='q1'? {R:-4,BP:4} : (id==='q2'? {R:-6,BP:6,RP:2} : {R:4,K:4});
+      apply(d);
+      turn({
+        tag:'潜行偷听 · 被她抓住',
+        title:'她的反应',
+        quote:['<span class="who">你</span>',txt,'<span class="who">林知遥</span>',
+          id==='q3'? '林知遥：……你都听到了？' : '林知遥：你少来这套。'],
+        narr: id==='q3'? '坦白让空气凝固了两秒。她没有发火，只是把阳台门关上了。' : '她不信，但她没有证据，只能把这件事记下来。',
+        btns:null
+      });
+      setBar([{id:'__cont',label:'继续',hint:'next',primary:true}]);
+      return;
+    }
+    if(id==='f_keep'||id==='f_tell'||id==='f_use'){
+      var res={
+        f_keep:{t:'装作没听到',b:'<p>你把它当作一个不该知道的秘密。第二天你照常跟她打招呼。</p>',n:'有些东西知道了，最好的用法是不用。'},
+        f_tell:{t:'告诉了室友',b:'<p>消息在宿舍里转了一圈。她第二天没跟你说话，但也没再提「我们上海这边」。</p>',n:'信息一旦流通，就不再属于你。'},
+        f_use:{t:'留着当武器',b:'<p>你把那三句话存进了备忘录，标了日期。你还没用，但你知道你随时可以用。</p><p>从这一刻起，你们的关系里多了一样东西：把柄。</p>',n:'把柄是关系里最贵的一件家具，占地方，还容易砸到自己。'}
+      }[id];
+      ending({tag:'潜行偷听 · 结算', kicker:'结算', title:res.t, body:res.b, narr:res.n});
+      return;
+    }
+  }
+  if(modeId==='party' && id.indexOf('x_')===0 && MODES.party._proceed){ MODES.party._proceed(id); return; }
+  if(m===undefined) return;
+  m.act(id);
+}
+
+/* =========================================================
+   进入模式
+   ========================================================= */
+function enterMode(id){
+  if(!MODES[id]) return;
+  S.mode=id; S.st=freshSt(); S.locked=false; S.n=1;
+  clearStage();
+  barEl.innerHTML='';
+  markChips();
+  hud();
+  MODES[id].start();
+}
+
+/* =========================================================
+   事件绑定 & 启动
+   ========================================================= */
+// 拦截特殊 id
+var _dispatch = dispatch;
+dispatch = function(id){
+  if(id==='__status'){ document.getElementById('btnStatus').click(); return; }
+  if(id==='__qte'){ if(MODES.stealth._qteClick) MODES.stealth._qteClick(); return; }
+  if(id==='__cont'){ MODES.stealth.finale(); return; }
+  if(id==='__restart'){ enterMode(S.mode); return; }
+  if(id==='__nextmode'){ showModeHint(); return; }
+  if(S.locked) return;
+  realAct(S.mode,id);
+};
+
+buildModeBar();
+S.st=freshSt();
+enterMode('guild');
+</script>
+</body>
+</html>

@@ -47,6 +47,40 @@ body::before{
   background-size:44px 44px;
   mask-image:radial-gradient(circle at 50% 0%, rgba(0,0,0,.9), transparent 85%);
 }
+/* ---------- 抽嘴巴子 ---------- */
+.slap-layer{position:fixed;inset:0;z-index:46;pointer-events:none;overflow:hidden}
+.slap{position:absolute;top:50%;left:0;width:min(64vw,430px);opacity:0;filter:drop-shadow(0 8px 24px rgba(0,0,0,.5));animation:swing .5s cubic-bezier(.25,.9,.2,1) forwards}
+@keyframes swing{
+  0%{opacity:0;transform:translate(-55%,-50%) rotate(-34deg) scale(.92)}
+  18%{opacity:1}
+  62%{opacity:1;transform:translate(46%,-50%) rotate(2deg) scale(1.06)}
+  100%{opacity:0;transform:translate(72%,-50%) rotate(12deg) scale(1.12)}
+}
+.hprint{position:absolute;top:50%;left:72%;width:min(26vw,180px);transform:translate(-50%,-50%) rotate(-14deg) scale(.8);opacity:0;animation:stamp 1.15s .08s ease-out forwards}
+@keyframes stamp{
+  0%{opacity:0;transform:translate(-46%,-50%) rotate(-16deg) scale(1.15)}
+  18%{opacity:.9;transform:translate(-50%,-50%) rotate(-10deg) scale(.95)}
+  70%{opacity:.55}
+  100%{opacity:0;transform:translate(-50%,-52%) rotate(-10deg) scale(.98)}
+}
+.slaptoast{position:fixed;z-index:47;right:7%;top:36%;transform:translateX(0);font-family:var(--serif);font-weight:900;
+  font-size:clamp(26px,7vw,42px);color:#ffe3da;letter-spacing:.06em;
+  text-shadow:0 0 28px rgba(216,85,63,.9),0 4px 0 rgba(120,20,10,.5);
+  animation:toast .95s cubic-bezier(.2,.9,.2,1) forwards;pointer-events:none;transform-origin:right center}
+@keyframes toast{
+  0%{opacity:0;transform:translate(10px,12px) rotate(-6deg) scale(.7)}
+  22%{opacity:1;transform:translate(0,0) rotate(-8deg) scale(1.1)}
+  70%{opacity:1;transform:translate(0,-6px) rotate(-8deg) scale(1)}
+  100%{opacity:0;transform:translate(6px,-22px) rotate(-6deg) scale(.98)}
+}
+.flashhit{position:fixed;inset:0;background:radial-gradient(circle at 56% 48%, rgba(216,85,63,.5), transparent 62%);animation:fadeout .45s ease-out forwards}
+@keyframes fadeout{from{opacity:1}to{opacity:0}}
+@keyframes shake{10%,90%{transform:translate(-1px,1px)}20%,80%{transform:translate(4px,-2px)}30%,50%,70%{transform:translate(-6px,3px)}40%,60%{transform:translate(6px,-2px)}}
+body.shake{animation:shake .44s ease-in-out}
+.stat.slaps{border-color:rgba(216,85,63,.45);background:rgba(216,85,63,.10)}
+.stat.slaps .k{color:#f0a08c}
+.stat.slaps .v{color:#ffd8cf;font-weight:700}
+
 /* ---------- 导航 ---------- */
 header.nav{
   position:sticky;top:0;z-index:20;
@@ -226,11 +260,13 @@ main{position:relative;z-index:1;max-width:940px;margin:0 auto;padding:18px 18px
 </head>
 <body>
 
+<div class="slap-layer" id="slapLayer"></div>
 <header class="nav">
   <div class="nav-in">
     <div class="brand"><span class="dot"></span><span class="t">反驳型人格</span><span class="sub">／ 沟通成本</span></div>
     <div class="nav-right">
       <button class="toggle" id="btnNarr">旁白加强</button>
+      <button class="toggle on" id="btnSlap">自动抽</button>
       <button class="toggle" id="btnStatus">状态</button>
     </div>
   </div>
@@ -238,7 +274,7 @@ main{position:relative;z-index:1;max-width:940px;margin:0 auto;padding:18px 18px
 </header>
 
 <main>
-  <div class="disclaim"><b>虚构声明：</b>本作角色、地点、线索均为虚构，不指向真实个人、学校或住址。台词中的歧视性表达是被讽刺的对象，由旁白当场拆穿；游戏不鼓励模仿、不提供人肉与网暴，也不对任何真实地区或群体作出评价。</div>
+  <div class="disclaim"><b>虚构声明：</b>本作角色、地点、线索均为虚构，不指向真实个人、学校或住址。台词中的歧视性表达是被讽刺的对象，由旁白当场拆穿；游戏不鼓励模仿、不提供人肉与网暴，也不对任何真实地区或群体作出评价。巴掌为漫画式夸张表现，不指涉真实暴力。</div>
   <section class="hud" id="hud"></section>
   <section class="stage" id="stage"></section>
 </main>
@@ -340,6 +376,7 @@ function hud(){
       + '<span class="bar"><span class="fill" style="width:'+v+'%"></span></span>'
       + '<span class="v">'+v+'</span></div>';
   });
+  html += '<div class="stat slaps"><span class="k">嘴巴子</span><span class="v">×'+(typeof SLAPS==='number'?SLAPS:0)+'</span></div>';
   hudEl.innerHTML = html;
 }
 
@@ -352,10 +389,16 @@ function setBar(btns){
     el.onclick=function(){ dispatch(b.id); };
     barEl.appendChild(el);
   });
+  var sb=document.createElement('button');
+  sb.className='btn ghost';
+  sb.innerHTML='抽 <span class="hint">手动来一下</span>';
+  sb.onclick=function(){ dispatch('__slap'); };
+  barEl.appendChild(sb);
 }
 
 function turn(o){
   var out = o.d ? apply(o.d) : [];
+  var qtext = '';
   var nodes=[];
   if(o.tag) nodes.push('<div class="tag">'+esc(o.tag)+'</div>');
   if(o.kicker) nodes.push('<div class="kicker">'+esc(o.kicker)+'</div>');
@@ -370,6 +413,7 @@ function turn(o){
       cleaned.push(t);
     });
     nodes.push('<div class="quote">'+cleaned.map(function(x){return '<p>'+x+'</p>';}).join('')+'</div>');
+    qtext = cleaned.map(function(x){ return String(x).replace(/<[^>]+>/g,''); }).join(' ');
   }
   if(o.d) nodes.push('<div class="delta">'+fmtDelta(out)+'</div>');
   if(o.narr) nodes.push('<div class="narr'+(o.debunk?' debunk':'')+'">'+o.narr+'</div>');
@@ -384,6 +428,9 @@ function turn(o){
   hud();
   if(o.btns!==null) setBar(o.btns);
   window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'});
+  if(S.autoSlap && qtext && isRefute(qtext) && !o.noSlap){
+    setTimeout(function(){ slap(true); }, 430);
+  }
   return card;
 }
 
@@ -407,10 +454,92 @@ document.getElementById('btnStatus').onclick=function(){
 document.getElementById('btnClose').onclick=function(){ modal.classList.remove('show'); };
 modal.onclick=function(e){ if(e.target===modal) modal.classList.remove('show'); };
 
+document.getElementById('btnSlap').onclick=function(){
+  S.autoSlap=!S.autoSlap;
+  this.classList.toggle('on',S.autoSlap);
+  this.textContent = S.autoSlap?'自动抽':'手动抽';
+};
 document.getElementById('btnNarr').onclick=function(){
   S.narrPlus=!S.narrPlus;
   this.classList.toggle('on',S.narrPlus);
 };
+
+/* =========================================================
+   抽嘴巴子
+   ========================================================= */
+var SLAPS = 0;
+S.autoSlap = true;
+var HAND = '<svg viewBox="0 0 220 270" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+ + '<g stroke="rgba(105,52,34,.42)" stroke-width="3.5" fill="#efbb95" stroke-linejoin="round">'
+ + '<rect x="62" y="88" width="96" height="118" rx="33"/>'
+ + '<rect x="63" y="20" width="24" height="92" rx="12" transform="rotate(-8 75 66)"/>'
+ + '<rect x="89" y="8" width="24" height="106" rx="12"/>'
+ + '<rect x="115" y="14" width="24" height="100" rx="12" transform="rotate(4 127 64)"/>'
+ + '<rect x="141" y="36" width="23" height="82" rx="11" transform="rotate(12 152 77)"/>'
+ + '<rect x="22" y="84" width="64" height="25" rx="12" transform="rotate(-34 54 96)"/>'
+ + '<rect x="78" y="196" width="64" height="52" rx="20"/>'
+ + '</g>'
+ + '<g stroke="rgba(255,255,255,.32)" stroke-width="3" fill="none" stroke-linecap="round">'
+ + '<path d="M79 138 q26 -9 52 0"/><path d="M81 160 q24 -8 48 0"/><path d="M84 182 q20 -7 40 0"/>'
+ + '</g>'
+ + '<g stroke="rgba(216,85,63,.35)" stroke-width="5" fill="none" stroke-linecap="round">'
+ + '<path d="M-6 44 q-22 22 -14 52"/><path d="M-2 96 q-30 8 -40 34"/><path d="M0 150 q-24 26 -18 56"/>'
+ + '</g></svg>';
+var HAND_RED = '<svg viewBox="0 0 220 270" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+ + '<g fill="#d8553f" opacity=".8">'
+ + '<rect x="62" y="88" width="96" height="118" rx="33"/>'
+ + '<rect x="63" y="20" width="24" height="92" rx="12" transform="rotate(-8 75 66)"/>'
+ + '<rect x="89" y="8" width="24" height="106" rx="12"/>'
+ + '<rect x="115" y="14" width="24" height="100" rx="12" transform="rotate(4 127 64)"/>'
+ + '<rect x="141" y="36" width="23" height="82" rx="11" transform="rotate(12 152 77)"/>'
+ + '<rect x="22" y="84" width="64" height="25" rx="12" transform="rotate(-34 54 96)"/>'
+ + '<rect x="78" y="196" width="64" height="52" rx="20"/></g></svg>';
+
+function isRefute(t){
+  return /(不是，|你先别急|我身边|讲真|蛮搞笑|逻辑|抓字眼|层面|乡毋宁|这叫|你懂我意思|较真|凭什么|不合理|说白了|我身边真没人)/.test(t);
+}
+
+var AC=null;
+function slapSound(){
+  try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    var t=AC.currentTime;
+    var buf=AC.createBuffer(1, Math.floor(AC.sampleRate*0.07), AC.sampleRate);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++){
+      var k=i/d.length;
+      d[i]=(Math.random()*2-1)*Math.pow(1-k,2.2)*0.9;
+    }
+    var src=AC.createBufferSource(); src.buffer=buf;
+    var g=AC.createGain(); g.gain.value=0.45;
+    src.connect(g); g.connect(AC.destination); src.start();
+  }catch(e){}
+}
+
+function slap(auto){
+  SLAPS++;
+  slapSound();
+  var layer=document.getElementById('slapLayer');
+  var hand=document.createElement('div'); hand.className='slap'; hand.innerHTML=HAND;
+  var print=document.createElement('div'); print.className='hprint'; print.innerHTML=HAND_RED;
+  var flash=document.createElement('div'); flash.className='flashhit';
+  layer.appendChild(hand); layer.appendChild(print); layer.appendChild(flash);
+  document.body.classList.remove('shake');
+  void document.body.offsetWidth;
+  document.body.classList.add('shake');
+  var toast=document.createElement('div'); toast.className='slaptoast';
+  toast.textContent=pick(['啪。','啪！','啪——','啪。清脆。']);
+  document.body.appendChild(toast);
+  setTimeout(function(){ if(hand.parentNode) hand.parentNode.removeChild(hand); },520);
+  setTimeout(function(){ if(print.parentNode) print.parentNode.removeChild(print); },1100);
+  setTimeout(function(){ if(flash.parentNode) flash.parentNode.removeChild(flash); },480);
+  setTimeout(function(){ if(toast.parentNode) toast.parentNode.removeChild(toast); },1000);
+  setTimeout(function(){ document.body.classList.remove('shake'); },470);
+  if(!S.locked){
+    apply({BP:-5, FP:5, D:-2});
+    hud();
+  }
+}
 
 /* =========================================================
    模式列表
@@ -472,7 +601,8 @@ function ending(o){
     title:o.title,
     quote:null,
     narr:o.narr||null,
-    extra:'<div class="endbody">'+o.body+costTable()+'</div>',
+    extra:'<div class="endbody">'+o.body+costTable()
+      +'<div class="note">这场对话里你抽了 '+(SLAPS-S.slap0)+' 下。她的话，一句没少。</div></div>',
     btns:[
       {id:'__restart',label:'重开本关',hint:'reset'},
       {id:'__nextmode',label:'换个模式',hint:'switch',ghost:true}
@@ -1532,7 +1662,7 @@ function realAct(modeId,id){
    ========================================================= */
 function enterMode(id){
   if(!MODES[id]) return;
-  S.mode=id; S.st=freshSt(); S.locked=false; S.n=1;
+  S.mode=id; S.st=freshSt(); S.locked=false; S.n=1; S.slap0=SLAPS;
   clearStage();
   barEl.innerHTML='';
   markChips();
@@ -1546,6 +1676,7 @@ function enterMode(id){
 // 拦截特殊 id
 var _dispatch = dispatch;
 dispatch = function(id){
+  if(id==='__slap'){ slap(false); return; }
   if(id==='__status'){ document.getElementById('btnStatus').click(); return; }
   if(id==='__qte'){ if(MODES.stealth._qteClick) MODES.stealth._qteClick(); return; }
   if(id==='__cont'){ MODES.stealth.finale(); return; }

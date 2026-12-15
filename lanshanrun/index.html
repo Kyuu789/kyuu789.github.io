@@ -3,25 +3,29 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="theme-color" content="#f5f7f2" />
+<meta name="theme-color" content="#fff6e9" />
 <meta name="description" content="Lanshan Run：在地图上设计跑步、骑行和步行路线，并导出 GPX、TCX、FIT 活动文件。" />
 <title>Lanshan Run — Route Studio</title>
 <link rel="stylesheet" href="./assets/leaflet/leaflet.css" />
-<link rel="stylesheet" href="./src/style.css?v=20" />
+<link rel="stylesheet" href="./src/style.css?v=21" />
 </head>
 <body>
 <div class="app-shell">
   <aside class="panel">
-    <header class="brand"><div class="brand-mark"><img src="./assets/lanshan-logo.png" alt="Lanshan Run 人物标志"></div><div><div class="brand-name">Lanshan <span>Run</span></div><div class="brand-sub">ROUTE STUDIO <i></i> ROUTE BUILDER</div></div><button id="helpBtn" class="icon-btn" title="使用说明">?</button></header>
-    <section class="intro"><div class="eyebrow">YOUR NEXT RUN STARTS HERE</div><h1>设计一条<br><em>属于你的路线。</em></h1><p>在地图上逐点绘制，调整运动数据，下载可用的活动文件。</p></section>
+    <header class="brand"><div class="brand-mark"><img src="./assets/lanshan-logo.png" alt=""></div><div><div class="brand-name">Lanshan <span>Run</span></div><div class="brand-sub">路线工作室</div></div><button id="helpBtn" class="icon-btn" aria-label="使用说明" title="使用说明">?</button></header>
+    <section class="intro">
+      <div class="intro-scene" aria-hidden="true"><span class="intro-sun"></span><span class="intro-grid"></span><span class="intro-star">✦</span><span class="intro-star small">✧</span></div>
+      <h1>设计一条<br><em>属于你的路线。</em></h1>
+      <p>在地图上点选路线，生成运动文件。</p>
+    </section>
     <section class="search-row"><span class="search-icon">⌕</span><input aria-label="搜索地点或地址" id="searchInput" aria-controls="searchResults" aria-expanded="false" placeholder="搜索地名或输入经纬度" /><button id="searchBtn" aria-label="搜索">→</button></section>
     <div id="searchResults" role="group" aria-label="地点搜索结果" hidden></div>
     <div role="status" id="notice" class="notice">点击地图添加路线点</div>
-    <section class="section route-section"><div class="section-heading"><span>01 / 路线编辑</span><span id="pointCount">0 个点</span></div>
+    <section class="section route-section"><div class="section-heading"><h2>路线编辑</h2><span id="pointCount">0 个点</span></div>
       <div class="route-actions"><button id="undoBtn" class="soft-btn">↶ 撤销</button><button id="reverseBtn" class="soft-btn">⇄ 反向</button><button id="closeBtn" class="soft-btn">◯ 闭合</button><button id="clearBtn" class="soft-btn danger">清空</button></div>
       <div class="stats"><div><small>总距离（km）</small><b id="totalKm">0.00</b></div><div><small>预计用时</small><b id="duration">00:00</b></div></div>
     </section>
-    <section class="section"><div class="section-heading"><span>02 / 运动设置</span><span class="live-dot">LIVE</span></div>
+    <section class="section"><div class="section-heading"><h2>运动设置</h2></div>
       <div class="sport-switch"><button class="sport active" data-sport="running"><span>↗</span> 跑步</button><button class="sport" data-sport="cycling"><span>⌁</span> 骑行</button><button class="sport" data-sport="walking"><span>⌖</span> 步行</button></div>
       <div class="form-grid">
         <div class="metric pace-range">
@@ -46,11 +50,11 @@
         <label>平均步频（步/分）<input id="cadence" type="number" min="40" max="240" value="170" step="1"></label>
         <label>起点海拔（m）<input id="altitude" type="number" min="-100" max="5000" value="7" step="1"></label></div>
     </section>
-    <section class="section"><div class="section-heading"><span>03 / 活动日期与开始时间</span><span class="format-note">仅用于单次导出</span></div><div class="date-time-grid"><label>活动日期<input id="activityDate" type="date"></label><label>开始时间<input id="activityTime" type="time" step="60"></label></div></section>
-    <section class="section export-section"><div class="section-heading"><span>04 / 单次导出</span><span class="format-note">单次运动记录 · 三格式</span></div><div class="export-grid"><button class="export-card" data-format="gpx"><b>GPX</b><small>通用 GPS 轨迹</small><span>↓</span></button><button class="export-card" data-format="tcx"><b>TCX</b><small>Training Center XML</small><span>↓</span></button><button class="export-card fit-card" data-format="fit"><b>FIT <i>●</i></b><small>Garmin SDK 编码</small><span>↓</span></button></div><div id="exportStatus" role="status" class="status"></div></section>
+    <section class="section"><div class="section-heading"><h2>活动日期与开始时间</h2><span class="format-note">仅用于单次导出</span></div><div class="date-time-grid"><label>活动日期<input id="activityDate" type="date"></label><label>开始时间<input id="activityTime" type="time" step="60"></label></div></section>
+    <section class="section export-section"><div class="section-heading"><h2>单次导出</h2></div><div class="export-grid"><button class="export-card" data-format="gpx"><b>GPX</b><small>通用 GPS 轨迹</small><span>↓</span></button><button class="export-card" data-format="tcx"><b>TCX</b><small>Training Center XML</small><span>↓</span></button><button class="export-card fit-card" data-format="fit"><b>FIT <i>●</i></b><small>Garmin SDK 编码</small><span>↓</span></button></div><div id="exportStatus" role="status" class="status"></div></section>
     <section class="section batch-section">
       
-      <div class="section-heading"><span>05 / 批量导出</span><span>随机安排 · ZIP</span></div>
+      <div class="section-heading"><h2>批量导出</h2><span>ZIP</span></div>
       <p class="batch-help">在所选日期和每天的时间范围内安排开始时间。每条活动独立抽取配速，下载时沿用预览结果。</p>
       <div class="date-time-grid" id="batchFields">
         <label>起始日期<input id="fromDate" type="date" required></label>
@@ -68,7 +72,7 @@
         <button class="primary-btn plan-action" id="zipBtn">打包下载 ZIP</button>
       </div>
       <div class="export-foot"><span class="secure-icon">◇</span>路线数据仅在此设备处理</div></section>
-    <footer>BUILT FOR THE LONG WAY HOME <span>© 2026 LANSHAN RUN</span></footer>
+    <footer>© 2026 Lanshan Run</footer>
   </aside>
   <main class="map-area">
     <div id="map" aria-label="路线地图"></div>
@@ -85,7 +89,7 @@
     </div>
   </main>
 </div>
-<dialog id="helpDialog"><button aria-label="关闭说明" class="dialog-close" id="closeHelp">×</button><div class="eyebrow">QUICK GUIDE</div><h2>画好路线，带上路。</h2>
+<dialog id="helpDialog"><button aria-label="关闭说明" class="dialog-close" id="closeHelp">×</button><h2>画好路线，带上路。</h2>
 <p>在地图上点选至少两个点，路线长度需达到 20 米。点击「闭合」可将终点连回起点。左下角可切换高德中文详图、卫星影像和 OpenStreetMap 国际地图，路线始终以 WGS-84 保存。</p>
 <p>搜「苏州文缘体育场」可直达蓝色跑道。其他地名可通过 Photon 查询，提交后请选择匹配的城市。也可输入「纬度, 经度」，高德坐标请在前面加 GCJ02。底图更新日期不同，绘制前可用卫星图核对。</p>
 <p>输入每公里最快和最慢配速。单次导出时随机选取一个整秒值，批量预览时为每条活动独立抽取，两端均包含。两端填相同数值可固定配速。</p>
@@ -95,7 +99,6 @@
 <script src="./assets/leaflet/leaflet.js"></script>
 <script src="./src/formats.js?v=5"></script>
 <script src="./src/batch.js?v=1"></script>
-<script src="./src/main.js?v=38"></script>
+<script src="./src/main.js?v=39"></script>
 </body>
 </html>
-

@@ -288,15 +288,18 @@
     pins.clearLayers();
     const displayed = state.points.map(project);
     const path = state.closed ? [...displayed, displayed[0]] : displayed;
-    const line = { color: '#174d37', weight: 5, lineCap: 'round', lineJoin: 'round', interactive: false };
-    if (path.length > 1) L.polyline(path, line).addTo(lines);
+    const line = { color: '#704797', weight: 5, lineCap: 'round', lineJoin: 'round', interactive: false };
+    if (path.length > 1) {
+      L.polyline(path, { ...line, color: '#fff7ed', weight: 9 }).addTo(lines);
+      L.polyline(path, line).addTo(lines);
+    }
     if (stats?.autoClosed && path.length > 2) {
-      L.polyline([path[path.length - 1], path[0]], { ...line, color: '#c36c42', weight: 3, dashArray: '6 6' }).addTo(lines);
+      L.polyline([path[path.length - 1], path[0]], { ...line, color: '#ad507d', weight: 4, dashArray: '6 6' }).addTo(lines);
     }
     displayed.forEach((p, i) => {
       L.circleMarker(p, {
         radius: i === 0 || i === state.points.length - 1 ? 7 : 5,
-        color: 'white', weight: 3, fillColor: i === 0 ? '#c36c42' : '#174d37',
+        color: '#fff7ed', weight: 3, fillColor: i === 0 ? '#ad507d' : line.color,
         fillOpacity: 1, bubblingMouseEvents: false,
       }).bindTooltip(i === 0 ? '起点' : `点 ${i + 1}`).addTo(pins);
     });

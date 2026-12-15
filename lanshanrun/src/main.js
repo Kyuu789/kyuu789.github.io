@@ -515,8 +515,20 @@
     return fitSdkPromise;
   }
 
-  function activityFileName(start, ext) {
-    return `lanshan-run-${dateString(start)}-${timeString(start).replace(':','')}.${ext}`;
+  // 文件名避开时间和配速中的冒号、斜杠，适用于 Windows 和 ZIP。
+  const filePace = seconds => `${Math.floor(seconds / 60)}分${pad(seconds % 60)}秒`;
+  function activityFileName(start, ext, pace) {
+    return `lanshan-run-${dateString(start)}-${timeString(start).replace(':','')}-配速${filePace(pace)}.${ext}`;
+  }
+
+  function archiveFileName(rows, format) {
+    let fastest = rows[0].pace, slowest = fastest;
+    for (const { pace } of rows) {
+      fastest = Math.min(fastest, pace);
+      slowest = Math.max(slowest, pace);
+    }
+    const range = fastest === slowest ? filePace(fastest) : filePace(fastest) + '至' + filePace(slowest);
+    return `lanshan-run-${dateString(rows[0].start)}-${rows.length}-${format}-配速${range}.zip`;
   }
 
   function build(config, { start, pace }) {
@@ -549,7 +561,7 @@
         const config = settings();
         const activity = build(config, { start, pace: pickPace(config) });
         const bytes = await encode(activity, format);
-        save(activityFileName(start, format), bytes, types[format]);
+        save(activityFileName(start, format, activity.pace), bytes, types[format]);
         const future = start > new Date() ? ' · 注意开始时间在未来' : '';
         status.textContent = `已导出 ${format.toUpperCase()} · ${kmText(activity.totalDistance)} km · ${paceText(activity.pace)} · 用时 ${duration(activity.totalElapsed)} · 约 ${activity.calories} kcal${future}`;
       } catch (e) {
@@ -575,7 +587,7 @@
         const seconds = elapsedAt(stats.total, pace);
         const overlap = start.getTime() < latestEnd;
         latestEnd = Math.max(latestEnd, start.getTime() + seconds * 1000);
-        return { start, name: activityFileName(start, format), pace, seconds, overlap };
+        return { start, name: activityFileName(start, format, pace), pace, seconds, overlap };
       });
       const sample = build(config, rows[0]);
       const warnings = [];
@@ -643,7 +655,7 @@
           await zip.add(row.name, data, row.start);
         }
         if (current !== plan) return;
-        save(`lanshan-run-${dateString(rows[0].start)}-${rows.length}-${format}.zip`, zip.finish());
+        save(archiveFileName(rows, format), zip.finish());
         status.textContent = `已打包 ${rows.length} 个 ${format.toUpperCase()} 文件`;
       }
       if (warnings.length) status.textContent += ' · ' + warnings.join(' · ');

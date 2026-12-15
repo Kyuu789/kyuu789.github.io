@@ -93,3 +93,45 @@ button:disabled {opacity:.55;cursor:default}
  .section-heading {font-size:12px}
 }
 
+
+/* 图层和地点 */
+#searchResults {border:1px solid #dbe4da;border-radius:9px;background:white;margin-top:6px;max-height:248px;overflow:auto}
+#searchResults[hidden],#mapHint[hidden],#tileStatus[hidden] {display:none}
+#searchResults button {display:block;width:100%;padding:11px 13px;text-align:left;font-size:13px;border:0;border-bottom:1px solid #eef1ec;background:transparent;color:#174d37;cursor:pointer}
+#searchResults button:hover,#searchResults button:focus-visible {background:#eef5ed}
+#searchResults small {display:block;font-size:11px;line-height:1.5;color:#5c6d61;margin-top:3px}
+#searchResults>small {padding:5px 12px 8px}
+#searchResults a {color:inherit}
+.search-row input {min-width:0}
+#searchBtn[aria-busy] {opacity:.55}
+.map-top {align-items:flex-start}
+.map-chip {min-height:44px}
+.map-tools button {font-size:20px}
+.map-tools button:disabled {opacity:.4}
+.layer-switch {position:absolute;z-index:500;display:flex;gap:2px;padding:4px;left:18px;bottom:27px;background:#fffffff5;border:1px solid #dfe6dd;border-radius:11px;box-shadow:0 3px 16px #162c2130}
+.layer-switch button {border:0;border-radius:7px;min-height:36px;padding:0 13px;color:#354f41;font:600 13px "Segoe UI","Microsoft YaHei",sans-serif;background:transparent;cursor:pointer}
+.layer-switch button:hover {background:#eaf3e9}
+.layer-switch button[aria-pressed=true] {background:#174d37;color:white}
+.map-area .leaflet-control-zoom {margin:0 18px 27px 0;border-radius:9px;overflow:hidden;border:1px solid #dbe4da;box-shadow:0 3px 14px #162c2126}
+.map-area .leaflet-control-zoom a {width:36px;height:36px;line-height:36px;color:#174d37}
+.map-area .leaflet-control-attribution {font-size:11px!important}
+.map-area .leaflet-control-attribution a {color:#10506d}
+.venue-tag {background:#123e33e8;color:white;border-radius:7px;box-shadow:0 1px 7px #08312540;text-align:center;font:600 12px/24px "Microsoft YaHei",sans-serif;pointer-events:none;white-space:nowrap}
+.venue-pin::after {content:"";position:absolute;top:100%;left:34px;border:5px solid transparent;border-top:10px solid #123e33e8}
+@media(max-width:700px) {.map-area {min-height:320px}}
+#tileStatus {position:absolute;z-index:501;top:77px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:95%;background:#fff6e9;color:#824725;padding:10px;font-size:12px;border-radius:8px;pointer-events:none}
+#tileStatus:not([hidden]) + #mapHint {display:none}
+@media(max-width:800px) {
+ .map-area .leaflet-control-zoom {margin:0 10px 24px 0}
+ .layer-switch {left:10px;bottom:24px}
+ .layer-switch button {font-size:12px;padding:0 10px}
+ .map-hint {bottom:auto;top:66px}
+ .map-chip {padding:8px 9px}
+ .map-area .leaflet-control-attribution {font-size:10px!important}
+}
+@media(max-width:370px) {
+ .layer-switch button {padding:0 7px}
+ .map-top {gap:5px;left:9px;right:9px}
+ .map-tools button {width:32px}
+}
+

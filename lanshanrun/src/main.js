@@ -14,7 +14,7 @@
   const state = { points: [], closed: false, sport: 'running' };
 
 
-  /* WGS-84（GPS 标准）与 GCJ-02（高德底图）互转。地图上按 GCJ-02 显示，导出前转回 WGS-84。 */
+  /* WGS-84（GPS 标准）与 GCJ-02（高德底图）互转。 */
   const PI = Math.PI;
   const A = 6378245.0;
   const E = 0.00669342162296594323;
@@ -59,29 +59,125 @@
     return [wLat, wLng];
   }
 
-  // 默认落点：上海中侨职业技术大学（金山校区，漕廊公路3888号）。传入 WGS-84，内部转 GCJ-02 显示。
-  const DEFAULT_CENTER = [30.800993, 121.301856];
-  const map = L.map('map', { zoomControl: false }).setView(wgsToGcj(DEFAULT_CENTER[0], DEFAULT_CENTER[1]), 15);
-
-  // 国内直连、免密钥的高德中文瓦片：0 = 彩色标准路网（中文路名/地名），1 = 卫星影像。
-  // 地图内部统一按 GCJ-02 显示，导出前再转回 WGS-84（见下方 gcjToWgs）。
-  const tiles = [
-    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}', {
-      subdomains: '1234',
-      maxZoom: 18,
-      attribution: '© 高德地图',
-    }),
-    L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
-      subdomains: '1234',
-      maxZoom: 18,
-      attribution: '© 高德地图',
-    }),
+  // 编辑、统计和导出都存 WGS-84。只在与底图交互时转换，切图不改路线。
+  const OSM_CREDIT = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+  const sources = {
+    street: {
+      title: '中文详图', gcj: true, max: 18, credit: '© 高德地图',
+      url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scl=1&style=8&x={x}&y={y}&z={z}',
+    },
+    satellite: {
+      title: '卫星影像', gcj: true, max: 18, credit: '© 高德地图',
+      url: 'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+    },
+    osm: {
+      title: 'OpenStreetMap', gcj: false, max: 19, credit: OSM_CREDIT,
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    },
+  };
+  const places = [
+    {
+      id: 'wenyuan', name: '文缘体育场', address: '苏州工业园区 · 清宁路北侧 · 文星公寓西侧',
+      // 高德中文图标注为“文缘公寓体育场”。位置取卫星图中的球场中心。
+      point: gcjToWgs(31.27814, 120.73818), source: 'satellite', zoom: 18,
+      aliases: ['文缘公寓体育场','文缘足球场','文缘田径场','文缘运动场','文缘操场','文缘跑道','文缘公寓足球场','文星公寓体育场'],
+    },
+    {
+      id: 'wenxing', name: '文星人才公寓', address: '苏州工业园区 · 林泉街',
+      point: [31.27968, 120.73752], zoom: 17, aliases: ['文星公寓'],
+    },
+    {
+      id: 'zhongqiao', name: '上海中侨职业技术大学', address: '上海市金山区 · 漕廊公路 3888 号',
+      point: [30.800993, 121.301856], zoom: 16, aliases: ['中侨大学','上海中侨大学','中侨职业技术大学','上海中侨职业技术学院'],
+    },
   ];
-  let layer = 0;
-  tiles[layer].addTo(map);
-
+  const stadium = places[0];
+  const initial = location.hash === '#wenyuan' ? stadium : places[2];
+  let layer = initial.source || 'street';
+  const project = ([lat, lng]) => sources[layer].gcj ? wgsToGcj(lat, lng) : [lat, lng];
+  const unproject = ({lat, lng}) => sources[layer].gcj ? gcjToWgs(lat, lng) : [lat, lng];
+  const map = L.map('map', { zoomControl: false, minZoom: 2, maxZoom: 20 });
+  const zoomFor = place => place === stadium && (map.getSize().y < 510 || map.getSize().x < 360) ? 17 : place.zoom;
+  map.setView(project(initial.point), zoomFor(initial));
+  L.control.zoom({ position: 'bottomright', zoomInTitle: '放大', zoomOutTitle: '缩小' }).addTo(map);
   const lines = L.layerGroup().addTo(map);
   const pins = L.layerGroup().addTo(map);
+  const labels = L.layerGroup().addTo(map);
+  let selected = initial === stadium ? stadium : null;
+  let tiles;
+  let tileTimer;
+  let latestStats;
+
+  function showLabels() {
+    labels.clearLayers();
+    if (map.getZoom() >= 15 && map.getBounds().contains(project(stadium.point))) {
+      // 图标放在球场中央，不拦截绘制跑道的点击。
+      L.marker(project(stadium.point), {
+        interactive: false, keyboard: false,
+        icon: L.divIcon({
+          className: layer === 'satellite' ? 'venue-tag' : 'venue-tag venue-pin',
+          html: '文缘体育场', iconSize: [78, 24],
+          iconAnchor: layer === 'satellite' ? [39, 12] : [39, 36],
+        }),
+      }).addTo(labels);
+    }
+    if (selected && selected !== stadium) {
+      L.circleMarker(project(selected.point), {
+        radius: 7, weight: 3, color: '#fff', fillColor: '#246bc2', fillOpacity: 1, interactive: false,
+      }).addTo(labels);
+    }
+    $('mapHint').hidden = !!selected || !!state.points.length;
+  }
+  map.on('moveend', showLabels);
+
+  function setLayer(key, destination, zoom) {
+    const center = destination || unproject(map.getCenter().wrap());
+    map.stop();
+    if (tiles) tiles.remove();
+    layer = key;
+    const source = sources[key];
+    map.setView(project(center), zoom ?? map.getZoom(), { animate: false });
+    document.querySelectorAll('[data-layer]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.layer === key));
+    });
+    clearTimeout(tileTimer);
+    const alert = $('tileStatus');
+    alert.hidden = true;
+    const current = L.tileLayer(source.url, {
+      subdomains: '1234', maxNativeZoom: source.max, maxZoom: 20, keepBuffer: 1,
+      attribution: source.credit, referrerPolicy: 'strict-origin-when-cross-origin',
+    });
+    tiles = current;
+    let loaded = 0;
+    let failed = 0;
+    const warn = () => {
+      if (current !== tiles || loaded) return;
+      alert.textContent = source.title + '加载较慢或不可用，请切换底图';
+      alert.hidden = false;
+    };
+    current.on('loading', () => {
+      loaded = failed = 0;
+      clearTimeout(tileTimer);
+      tileTimer = setTimeout(warn, 9500);
+    });
+    current.on('tileload', () => { loaded++; alert.hidden = true; });
+    current.on('tileerror', () => { failed++; });
+    current.on('load', () => {
+      clearTimeout(tileTimer);
+      if (failed && !loaded) warn();
+    });
+    current.addTo(map);
+    renderMap(latestStats);
+    showLabels();
+  }
+  document.querySelectorAll('[data-layer]').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.dataset.layer !== layer) setLayer(btn.dataset.layer);
+    };
+  });
+  $('mapLabel').textContent = initial.name;
+  setLayer(layer, initial.point, zoomFor(initial));
+
 
   const note = (text) => {
     $('notice').textContent = text;
@@ -130,7 +226,7 @@
       throw new Error(invalid.parentElement.textContent.trim() + ' 请输入 ' + invalid.min + '–' + invalid.max + ' 的整数');
     }
     return {
-      points: state.points.map(([lat, lng]) => gcjToWgs(lat, lng)),
+      points: state.points.slice(),
       closed: state.closed, sport: state.sport, pace, targetKm,
       weight: Number($('weight').value), heartRate: Number($('heartRate').value),
       cadence: Number($('cadence').value), altitude: Number($('altitude').value),
@@ -170,15 +266,18 @@
   }
 
   function renderMap(stats) {
+    latestStats = stats;
+    $('mapHint').hidden = !!selected || !!state.points.length;
     lines.clearLayers();
     pins.clearLayers();
-    const path = state.closed ? [...state.points, state.points[0]] : state.points;
+    const displayed = state.points.map(project);
+    const path = state.closed ? [...displayed, displayed[0]] : displayed;
     const line = { color: '#174d37', weight: 5, lineCap: 'round', lineJoin: 'round', interactive: false };
     if (path.length > 1) L.polyline(path, line).addTo(lines);
     if (stats?.autoClosed && path.length > 2) {
       L.polyline([path[path.length - 1], path[0]], { ...line, color: '#c36c42', weight: 3, dashArray: '6 6' }).addTo(lines);
     }
-    state.points.forEach((p, i) => {
+    displayed.forEach((p, i) => {
       L.circleMarker(p, {
         radius: i === 0 || i === state.points.length - 1 ? 7 : 5,
         color: 'white', weight: 3, fillColor: i === 0 ? '#c36c42' : '#174d37',
@@ -188,7 +287,8 @@
   }
 
   map.on('click', (e) => {
-    state.points.push([e.latlng.lat, e.latlng.lng]);
+    dismissResults();
+    state.points.push(unproject(e.latlng.wrap()));
     state.closed = false;
     draw();
   });
@@ -216,59 +316,148 @@
   });
 
 
-  /* ----------------------------- 地点搜索 ----------------------------- */
-  // 免密钥的开源地理编码服务 Nominatim（OpenStreetMap，WGS-84）。服务器在海外，需能访问外网的网络环境；
-  // 若超时可直接在地图上点选位置。
+  /* 地点搜索。场馆别名和坐标在本机解析，其他查询只在用户提交后请求 Photon。 */
+  const searchBox = $('searchInput');
+  const results = $('searchResults');
+  const cache = new Map();
+  let pending;
+  function dismissResults() {
+    pending?.abort();
+    pending = null;
+    results.hidden = true;
+    results.replaceChildren();
+    searchBox.setAttribute('aria-expanded', 'false');
+    $('searchBtn').removeAttribute('aria-busy');
+  }
+
+  function locatePlace(place) {
+    dismissResults();
+    selected = place;
+    const zoom = zoomFor(place);
+    if (place.source && place.source !== layer) setLayer(place.source, place.point, zoom);
+    else map.setView(project(place.point), zoom, { animate: false });
+    $('mapLabel').textContent = place.name;
+    showLabels();
+    note(place === stadium ? '已定位文缘体育场 · 沿蓝色跑道点选即可绘制' : '已定位到' + place.name);
+    searchBox.blur();
+    if (matchMedia('(max-width:700px)').matches) $('map').scrollIntoView({ block: 'start' });
+  }
+
+  function showResults(items, online) {
+    if (!items.length) return;
+    for (const place of items) {
+      const button = document.createElement('button');
+      const label = document.createElement('strong');
+      const sub = document.createElement('small');
+      label.textContent = place.name;
+      sub.textContent = place.address;
+      button.append(label, sub);
+      button.onclick = () => locatePlace(place);
+      results.append(button);
+    }
+    if (online) {
+      const credit = document.createElement('small');
+      credit.innerHTML = 'Photon · ' + OSM_CREDIT;
+      results.append(credit);
+    }
+    results.hidden = false;
+    searchBox.setAttribute('aria-expanded', 'true');
+    note('请选择地点，核对所在城市后再绘制');
+  }
+
+  function localMatches(q) {
+    const compact = q.replace(/\s+/g, '');
+    const keyword = compact.replace(/^(江苏省?)?(苏州市?|上海市?)(工业园区|苏州工业园区|独墅湖|金山区)?/, '');
+    if (keyword.length < 2) return [];
+    const items = places.filter(place => {
+      if (compact.includes('苏州') && place.id === 'zhongqiao') return false;
+      if (compact.includes('上海') && place.id !== 'zhongqiao') return false;
+      return [place.name, ...place.aliases].some(alias => alias.includes(keyword));
+    });
+    if (items.length === 1 && items[0].id === 'wenxing') items.push(stadium);
+    return items;
+  }
+
   async function search() {
-    const q = $('searchInput').value.trim();
-    if (!q) return;
+    dismissResults();
+    const q = searchBox.value.trim();
+    if (!q) { searchBox.focus(); note('请输入地名或经纬度'); return; }
+    const coords = q.match(/^(?:(WGS-?84|GCJ-?02)\s*[:：]?\s*)?(-?\d+\.?\d*)[,，\s]+(-?\d+\.?\d*)$/i);
+    if (coords) {
+      let lat = Number(coords[2]), lng = Number(coords[3]);
+      if (Math.abs(lat) > 90 && Math.abs(lng) <= 90) [lat, lng] = [lng, lat];
+      if (Math.abs(lat) > 85.05113 || Math.abs(lng) > 180) { note('坐标超出地图范围，请核对纬度和经度'); return; }
+      const gcj = /^gcj/i.test(coords[1]);
+      locatePlace({ point: gcj ? gcjToWgs(lat, lng) : [lat, lng], name: gcj ? '高德坐标' : 'GPS 坐标', zoom: 18 });
+      return;
+    }
+    const local = localMatches(q);
+    if (local.length === 1) { locatePlace(local[0]); return; }
+    if (local.length > 1) { showResults(local, false); return; }
+    if (cache.has(q)) { showResults(cache.get(q), true); return; }
+    const controller = new AbortController();
+    pending = controller;
+    const timer = setTimeout(() => controller.abort(), 10000);
+    $('searchBtn').setAttribute('aria-busy', 'true');
     note('正在搜索地点…');
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
-      try {
-        const response = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`,
-          { signal: controller.signal }
-        );
-        if (!response.ok) throw new Error('搜索服务暂不可用，请稍后重试');
-        const list = await response.json();
-        if (!list.length) throw new Error('没有找到这个地点');
-        const item = list[0];
-        // Nominatim 返回 WGS-84，高德底图为 GCJ-02，转换后再定位。
-        const [gLat, gLng] = wgsToGcj(Number(item.lat), Number(item.lon));
-        map.setView([gLat, gLng], 15);
-        $('mapLabel').textContent = item.display_name.split(',').slice(0, 2).join(' · ') || q;
-        note('地点已定位，点击地图绘制');
-      } finally {
-        clearTimeout(timer);
+      const url = new URL('https://photon.komoot.io/api/');
+      url.searchParams.set('q', q);
+      url.searchParams.set('limit', '6');
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (pending !== controller) return;
+      const items = [];
+      for (const {properties: p, geometry} of data.features) {
+        const [lng, lat] = geometry.coordinates;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const name = p.name || p.street || q;
+        const parts = [p.country, p.state, p.county, p.city, p.district, p.street, p.housenumber];
+        const address = [...new Set(parts.filter(x => x && x !== name))].join(' · ');
+        items.push({ name, address, point: [lat, lng], zoom: ({country:5,state:8,city:12,district:14,street:16})[p.type] || 17 });
       }
-    } catch (e) {
-      note(e.name === 'AbortError' ? '搜索超时（海外服务），请检查网络或在地图上直接点选' : e.message || '搜索失败，请稍后重试');
+      if (!items.length) { note('没有匹配地点，试试简称或输入 GPS 纬度、经度'); return; }
+      if (cache.size >= 40) cache.delete(cache.keys().next().value);
+      cache.set(q, items);
+      showResults(items, true);
+    } catch {
+      if (pending === controller) note('海外搜索暂时不可用，可输入 GPS 纬度、经度或在地图上点选');
+    } finally {
+      clearTimeout(timer);
+      if (pending === controller) {
+        pending = null;
+        $('searchBtn').removeAttribute('aria-busy');
+      }
     }
   }
   $('searchBtn').onclick = search;
-  $('searchInput').onkeydown = (e) => {
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#wenyuan') locatePlace(stadium);
+  });
+  searchBox.oninput = () => {
+    if (pending || !results.hidden) note('按回车或点击箭头搜索');
+    dismissResults();
+  };
+  searchBox.onkeydown = e => {
+    if (e.isComposing) return;
     if (e.key === 'Enter') search();
+    if (e.key === 'ArrowDown' && !results.hidden) { e.preventDefault(); results.querySelector('button').focus(); }
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && (!results.hidden || pending)) {
+      dismissResults();
+      searchBox.focus();
+      note('已取消搜索');
+    }
+  });
+  $('locateBtn').onclick = () => map.locate({ setView: false, timeout: 10000, enableHighAccuracy: true });
+  map.on('locationfound', e => locatePlace({ point: [e.latlng.lat, e.latlng.lng], name: '当前位置', zoom: 17 }));
+  map.on('locationerror', () => note('无法获取位置，请检查浏览器定位权限'));
+  $('fitBtn').onclick = () => {
+    if (state.points.length) map.fitBounds(L.latLngBounds(state.points.map(project)), { padding: [42, 76], maxZoom: 19 });
   };
 
-  $('locateBtn').onclick = () => map.locate({ setView: false, maxZoom: 15 });
-  map.on('locationfound', (e) => {
-    const [lat, lng] = wgsToGcj(e.latlng.lat, e.latlng.lng);
-    map.setView([lat, lng], 15);
-    $('mapLabel').textContent = '当前位置';
-    note('已定位到当前位置');
-  });
-  map.on('locationerror', () => note('无法获取位置，请检查浏览器定位权限'));
-  $('fitBtn').onclick = () => state.points.length && map.fitBounds(L.latLngBounds(state.points).pad(0.18));
-  $('layerBtn').onclick = () => {
-    map.removeLayer(tiles[layer]);
-    layer = 1 - layer;
-    tiles[layer].addTo(map);
-    const satellite = layer === 1;
-    $('mapSource').textContent = satellite ? 'AMAP SAT' : 'AMAP';
-    note(satellite ? '已切换到卫星图' : '已切换到高德路网');
-  };
 
   /* ----------------------------- 文件导出 ----------------------------- */
   function save(name, data, type) {

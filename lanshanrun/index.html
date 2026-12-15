@@ -7,14 +7,15 @@
 <meta name="description" content="Lanshan Run：在地图上设计跑步、骑行和步行路线，并导出 GPX、TCX、FIT 活动文件。" />
 <title>Lanshan Run — Route Studio</title>
 <link rel="stylesheet" href="./assets/leaflet/leaflet.css" />
-<link rel="stylesheet" href="./src/style.css?v=18" />
+<link rel="stylesheet" href="./src/style.css?v=19" />
 </head>
 <body>
 <div class="app-shell">
   <aside class="panel">
     <header class="brand"><div class="brand-mark"><img src="./assets/lanshan-logo.png" alt="Lanshan Run 人物标志"></div><div><div class="brand-name">Lanshan <span>Run</span></div><div class="brand-sub">ROUTE STUDIO <i></i> ROUTE BUILDER</div></div><button id="helpBtn" class="icon-btn" title="使用说明">?</button></header>
     <section class="intro"><div class="eyebrow">YOUR NEXT RUN STARTS HERE</div><h1>设计一条<br><em>属于你的路线。</em></h1><p>在地图上逐点绘制，调整运动数据，下载可用的活动文件。</p></section>
-    <section class="search-row"><span class="search-icon">⌕</span><input aria-label="搜索地点或地址" id="searchInput" placeholder="搜索地点或地址" /><button id="searchBtn" aria-label="搜索">→</button></section>
+    <section class="search-row"><span class="search-icon">⌕</span><input aria-label="搜索地点或地址" id="searchInput" aria-controls="searchResults" aria-expanded="false" placeholder="搜索地名或输入经纬度" /><button id="searchBtn" aria-label="搜索">→</button></section>
+    <div id="searchResults" role="group" aria-label="地点搜索结果" hidden></div>
     <div role="status" id="notice" class="notice">点击地图添加路线点</div>
     <section class="section route-section"><div class="section-heading"><span>01 / 路线编辑</span><span id="pointCount">0 个点</span></div>
       <div class="route-actions"><button id="undoBtn" class="soft-btn">↶ 撤销</button><button id="reverseBtn" class="soft-btn">⇄ 反向</button><button id="closeBtn" class="soft-btn">◯ 闭合</button><button id="clearBtn" class="soft-btn danger">清空</button></div>
@@ -60,17 +61,31 @@
       <div class="export-foot"><span class="secure-icon">◇</span>路线数据仅在此设备处理</div></section>
     <footer>BUILT FOR THE LONG WAY HOME <span>© 2026 LANSHAN RUN</span></footer>
   </aside>
-  <main class="map-area"><div id="map"></div><div class="map-top"><div class="map-chip"><span class="green-pulse"></span><span id="mapLabel">上海 · 中侨职业技术大学</span></div><div class="map-tools"><button id="locateBtn" title="定位">◎</button><button id="fitBtn" title="显示整条路线">⤢</button><button id="layerBtn" title="地图图层">▦</button></div></div><div class="map-hint"><span>＋</span> 点击地图添加路线点 <i></i> 拖动地图浏览</div><div class="scale-mark">ROUTE MAP <span>·</span> <em id="mapSource">AMAP</em> / WGS84 EXPORT</div></main>
+  <main class="map-area">
+    <div id="map" aria-label="路线地图"></div>
+    <div class="map-top">
+      <div class="map-chip"><span class="green-pulse"></span><span id="mapLabel"></span></div>
+      <div class="map-tools"><button id="locateBtn" title="定位" aria-label="定位">◎</button><button id="fitBtn" title="显示整条路线" aria-label="显示整条路线">⤢</button></div>
+    </div>
+    <div id="tileStatus" role="status" hidden></div>
+    <div class="map-hint" id="mapHint"><span>＋</span> 点击地图添加路线点 <i></i> 拖动地图浏览</div>
+    <div class="layer-switch" role="group" aria-label="切换底图">
+      <button data-layer="street" title="高德中文详图">中文详图</button>
+      <button data-layer="satellite" title="高德卫星影像">卫星影像</button>
+      <button data-layer="osm" title="OpenStreetMap 国际地图">国际地图</button>
+    </div>
+  </main>
 </div>
 <dialog id="helpDialog"><button aria-label="关闭说明" class="dialog-close" id="closeHelp">×</button><div class="eyebrow">QUICK GUIDE</div><h2>画好路线，带上路。</h2>
-<p>在地图上点选至少两个点，路线长度需达到 20 米。点击「闭合」可将终点连回起点。地图采用高德坐标，导出时转换为 WGS-84。</p>
+<p>在地图上点选至少两个点，路线长度需达到 20 米。点击「闭合」可将终点连回起点。左下角可切换高德中文详图、卫星影像和 OpenStreetMap 国际地图，路线始终以 WGS-84 保存。</p>
+<p>搜「苏州文缘体育场」可直达蓝色跑道。其他地名可通过 Photon 查询，提交后请选择匹配的城市。也可输入「纬度, 经度」，高德坐标请在前面加 GCJ02。底图更新日期不同，绘制前可用卫星图核对。</p>
 <p>直接输入每公里的分钟和秒数。目标距离留空时按当前路线长度计算，填入公里数后自动换算圈数。超过路线长度时沿直线回到起点再继续，最后不足一圈会在目标距离停下。</p>
 <p>单次导出使用第 03 栏的日期和时间。批量导出使用第 05 栏的本地时间，优先分散到不同日期。预览后可单独下载，也可以按列表打包。修改路线或运动设置后需重新预览。导出的活动按设置模拟生成。</p>
 <button class="primary-btn" id="gotIt">开始绘制</button></dialog>
 <script src="./assets/leaflet/leaflet.js"></script>
 <script src="./src/formats.js?v=5"></script>
 <script src="./src/batch.js?v=1"></script>
-<script src="./src/main.js?v=35"></script>
+<script src="./src/main.js?v=36"></script>
 </body>
 </html>
 

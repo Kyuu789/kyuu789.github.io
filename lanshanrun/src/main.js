@@ -11,8 +11,8 @@
   $('activityDate').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   $('activityTime').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
-  const state = { points: [], closed: false, sport: 'running', sync: 'laps' };
-  const MAX_LAPS = 100;
+  const state = { points: [], closed: false, sport: 'running' };
+
 
   /* WGS-84（GPS 标准）与 GCJ-02（高德底图）互转。地图上按 GCJ-02 显示，导出前转回 WGS-84。 */
   const PI = Math.PI;
@@ -99,120 +99,92 @@
     return `${Math.floor(secondsPerKm / 60)}:${pad(Math.round(secondsPerKm % 60))} /km`;
   }
 
-  function readSettings() {
+  const dateString = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const timeString = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const weekAgo = new Date(now);
+  weekAgo.setDate(now.getDate() - 6);
+  $('fromDate').value = dateString(weekAgo);
+  $('toDate').value = dateString(now);
+  const B = window.LanshanBatch;
+  let plan = null;
+  let busy = false;
+
+  function invalidatePlan() {
+    if (!plan && !$('batchStatus').textContent) return;
+    const hadPlan = !!plan;
+    plan = null;
+    $('preview').hidden = true;
+    $('batchList').replaceChildren();
+    $('previewBtn').textContent = '生成随机预览';
+    $('batchStatus').textContent = hadPlan ? '设置已变更，请重新生成预览' : '';
+  }
+
+  function settings() {
+    const pace = Number($('paceMin').value) * 60 + Number($('paceSec').value);
+    const targetKm = $('distance').value === '' ? null : Number($('distance').value);
+    const inputs = [...document.querySelectorAll('.form-grid input')];
+    const invalid = inputs.find(el => !el.validity.valid || (el.id !== 'distance' && !el.value));
+    if (invalid) {
+      if (invalid.id.startsWith('pace')) throw new Error('配速请输入 1–59 分和 0–59 秒的整数');
+      if (invalid.id === 'distance') throw new Error('距离请填 0.1–500 千米，最多三位小数，或留空');
+      throw new Error(invalid.parentElement.textContent.trim() + ' 请输入 ' + invalid.min + '–' + invalid.max + ' 的整数');
+    }
     return {
-      pace: Number($('pace').value),
-      laps: Math.max(0.01, Math.min(MAX_LAPS, Math.round((Number($('laps').value) || 1) * 100) / 100)),
-      weight: Number($('weight').value),
-      heartRate: Number($('heartRate').value),
-      cadence: Number($('cadence').value),
-      altitude: Number($('altitude').value),
+      points: state.points.map(([lat, lng]) => gcjToWgs(lat, lng)),
+      closed: state.closed, sport: state.sport, pace, targetKm,
+      weight: Number($('weight').value), heartRate: Number($('heartRate').value),
+      cadence: Number($('cadence').value), altitude: Number($('altitude').value),
     };
   }
 
-  function activityStart() {
-    const date = $('activityDate').value;
-    const time = $('activityTime').value;
-    if (!date || !time) throw new Error('请选择活动日期和开始时间');
-    const start = new Date(`${date}T${time}:00`);
-    if (Number.isNaN(start.getTime())) throw new Error('活动日期或开始时间无效');
-    return start;
+  const kmText = meters => (meters / 1000).toFixed(3).replace(/(\.\d\d)0$/, '$1');
+  const lapText = laps => laps < 0.001 ? '< 0.001' : String(Number(laps.toFixed(3)));
+
+  function draw() {
+    invalidatePlan();
+    $('exportStatus').textContent = '';
+    let config, error;
+    try { config = settings(); } catch (e) { error = e.message; }
+    const stats = config && F.measure(config);
+    const n = state.points.length;
+    const valid = stats && !stats.error;
+    $('totalKm').textContent = valid ? kmText(stats.total) : '0.00';
+    $('duration').textContent = valid ? duration(stats.elapsed) : '00:00';
+    $('paceLabel').textContent = config ? paceText(config.pace) : '—';
+    $('lapLength').textContent = valid ? `每圈 ${kmText(stats.length)} km` : '留空按路线长度计算';
+    $('lapsValue').textContent = valid ? `约 ${lapText(stats.laps)} 圈` : '— 圈';
+    $('pointCount').textContent = `${n} 个点`;
+    $('undoBtn').disabled = $('clearBtn').disabled = $('fitBtn').disabled = !n;
+    $('reverseBtn').disabled = n < 2;
+    $('closeBtn').disabled = n < 3;
+    $('closeBtn').textContent = state.closed ? '取消闭合' : '◯ 闭合';
+    $('closeBtn').setAttribute('aria-pressed', String(state.closed));
+    if (error) note(error);
+    else if (n < 2) note(n ? '再添加一个点即可生成轨迹' : '点击地图添加路线点');
+    else if (!valid) note(stats.error);
+    else {
+      const auto = stats.autoClosed ? ' · 已自动连接回起点' : '';
+      note(`${kmText(stats.total)} km · 约 ${lapText(stats.laps)} 圈${auto}`);
+    }
+    renderMap(stats);
   }
 
-  /* --------------------------- 面板与地图 --------------------------- */
-  function draw() {
+  function renderMap(stats) {
     lines.clearLayers();
     pins.clearLayers();
-
-    const path = state.closed && state.points.length > 2 ? [...state.points, state.points[0]] : state.points;
-    if (path.length > 1) {
-      L.polyline(path, { color: '#174d37', weight: 5, lineCap: 'round', lineJoin: 'round' }).addTo(lines);
+    const path = state.closed ? [...state.points, state.points[0]] : state.points;
+    const line = { color: '#174d37', weight: 5, lineCap: 'round', lineJoin: 'round', interactive: false };
+    if (path.length > 1) L.polyline(path, line).addTo(lines);
+    if (stats?.autoClosed && path.length > 2) {
+      L.polyline([path[path.length - 1], path[0]], { ...line, color: '#c36c42', weight: 3, dashArray: '6 6' }).addTo(lines);
     }
     state.points.forEach((p, i) => {
       L.circleMarker(p, {
         radius: i === 0 || i === state.points.length - 1 ? 7 : 5,
-        color: 'white',
-        weight: 3,
-        fillColor: i === 0 ? '#c36c42' : '#174d37',
-        fillOpacity: 1,
-      })
-        .bindTooltip(i === 0 ? '起点' : `点 ${i + 1}`)
-        .addTo(pins);
+        color: 'white', weight: 3, fillColor: i === 0 ? '#c36c42' : '#174d37',
+        fillOpacity: 1, bubblingMouseEvents: false,
+      }).bindTooltip(i === 0 ? '起点' : `点 ${i + 1}`).addTo(pins);
     });
-
-    let settings = readSettings();
-    if ($('laps').value !== String(settings.laps)) $('laps').value = settings.laps;
-
-    const measure = (laps) =>
-      F.measure({
-        points: state.points,
-        closed: state.closed,
-        laps,
-        pace: settings.pace,
-        sport: state.sport,
-        weight: settings.weight,
-      });
-
-    let stats = measure(settings.laps);
-    const oneLap = stats.length || 0;
-    let targetKm = Number($('distance').value);
-
-    // 距离与圈数双向联动：改距离按当前单圈长度换算圈数，改圈数直接换算总距离
-    if (oneLap > 0 && state.sync === 'distance' && Number.isFinite(targetKm) && targetKm > 0) {
-      const wantedLaps = Math.max(0.01, Math.min(MAX_LAPS, Math.round(((targetKm * 1000) / oneLap) * 100) / 100));
-      if (wantedLaps !== settings.laps) {
-        settings.laps = wantedLaps;
-        $('laps').value = wantedLaps;
-        stats = measure(settings.laps);
-      }
-    } else if (oneLap > 0 && state.sync === 'laps') {
-      $('distance').value = (stats.total / 1000).toFixed(2);
-      targetKm = Number($('distance').value);
-    } else if (oneLap === 0 && !$('distance').value) {
-      $('distance').value = '0.00';
-    }
-
-    const actualKm = stats.total / 1000;
-    const distanceOff = oneLap > 0 && Number.isFinite(targetKm) && Math.abs(targetKm - actualKm) > 0.015;
-    $('distanceHint').textContent = distanceOff
-      ? `实际 ${actualKm.toFixed(2)} km / ${settings.laps} 圈`
-      : '';
-
-    // 多圈时路线必须闭合，地图上把“回起点”的那一段用虚线画出来，保证所见即所得
-    if (stats.autoClosed && state.points.length > 2) {
-      L.polyline([state.points[state.points.length - 1], state.points[0]], {
-        color: '#c36c42',
-        weight: 3,
-        dashArray: '6 6',
-        lineCap: 'round',
-      }).addTo(lines);
-    }
-
-    $('pointCount').textContent = `${state.points.length} 个点`;
-    $('duration').textContent = duration(stats.elapsed);
-    $('paceValue').textContent = paceText(settings.pace);
-    $('paceLabel').innerHTML = `${Math.floor(settings.pace / 60)}:${pad(Math.round(settings.pace % 60))} <i>/km</i>`;
-    $('lapsValue').textContent = oneLap > 0 ? `${(oneLap / 1000).toFixed(2)} km/圈` : '—';
-
-    if (!state.points.length) {
-      note('点击地图添加路线点');
-    } else if (state.points.length < 2) {
-      note('再添加一个点即可生成轨迹');
-    } else if (stats.error) {
-      note(stats.error);
-    } else {
-      const auto = stats.autoClosed && settings.laps > 1 ? ' · 多圈已自动闭合回起点' : '';
-      if (distanceOff) {
-        note(`目标 ${targetKm.toFixed(2)} km · 换算为 ${settings.laps} 圈（实际 ${actualKm.toFixed(2)} km）${auto}`);
-      } else {
-        note(`${state.points.length} 个路线点 · ${actualKm.toFixed(2)} km · ${settings.laps} 圈${auto}`);
-      }
-    }
-
-    $('undoBtn').disabled = !state.points.length;
-    $('reverseBtn').disabled = state.points.length < 2;
-    $('closeBtn').disabled = state.points.length < 3;
-    $('clearBtn').disabled = !state.points.length;
   }
 
   map.on('click', (e) => {
@@ -220,55 +192,29 @@
     state.closed = false;
     draw();
   });
-
-  $('undoBtn').onclick = () => {
-    state.points.pop();
-    state.closed = false;
-    draw();
-  };
-  $('reverseBtn').onclick = () => {
-    state.points.reverse();
-    state.closed = false;
-    draw();
-  };
-  $('closeBtn').onclick = () => {
-    state.closed = !state.closed;
-    draw();
-  };
+  $('undoBtn').onclick = () => { state.points.pop(); state.closed = false; draw(); };
+  $('reverseBtn').onclick = () => { state.points.reverse(); draw(); };
+  $('closeBtn').onclick = () => { state.closed = !state.closed; draw(); };
   $('clearBtn').onclick = () => {
     state.points = [];
     state.closed = false;
-    state.sync = 'laps';
-    $('laps').value = '1';
-    $('distance').value = '0.00';
+    $('distance').value = '';
     draw();
   };
-  $('pace').oninput = draw;
-  const syncDistanceLaps = (mode) => {
-    state.sync = mode;
-    if (state.points.length >= 3) state.closed = true;
-    draw();
+  document.querySelector('.form-grid').addEventListener('input', draw);
+  $('paceSec').onblur = () => {
+    if ($('paceSec').validity.valid) $('paceSec').value = pad(Number($('paceSec').value));
   };
-  $('distance').oninput = () => syncDistanceLaps('distance');
-  $('distance').onchange = () => {
-    const v = Number($('distance').value);
-    if (Number.isFinite(v) && v > 0) $('distance').value = Math.min(500, Math.max(0.1, v)).toFixed(2);
-    syncDistanceLaps('distance');
-  };
-  $('laps').oninput = () => syncDistanceLaps('laps');
-  ['weight', 'heartRate', 'cadence', 'altitude'].forEach((id) => {
-    const el = $(id);
-    if (el) el.oninput = draw;
-  });
-
-  document.querySelectorAll('.sport').forEach((button) => {
+  $('batchFields').addEventListener('input', invalidatePlan);
+  $('batchFields').addEventListener('change', invalidatePlan);
+  document.querySelectorAll('.sport').forEach(button => {
     button.onclick = () => {
-      document.querySelectorAll('.sport').forEach((x) => x.classList.remove('active'));
-      button.classList.add('active');
+      document.querySelectorAll('.sport').forEach(x => x.classList.toggle('active', x === button));
       state.sport = button.dataset.sport;
       draw();
     };
   });
+
 
   /* ----------------------------- 地点搜索 ----------------------------- */
   // 免密钥的开源地理编码服务 Nominatim（OpenStreetMap，WGS-84）。服务器在海外，需能访问外网的网络环境；
@@ -310,6 +256,7 @@
   map.on('locationfound', (e) => {
     const [lat, lng] = wgsToGcj(e.latlng.lat, e.latlng.lng);
     map.setView([lat, lng], 15);
+    $('mapLabel').textContent = '当前位置';
     note('已定位到当前位置');
   });
   map.on('locationerror', () => note('无法获取位置，请检查浏览器定位权限'));
@@ -356,78 +303,148 @@
             }
           }
         }
-      })();
+      })().catch(error => { fitSdkPromise = null; throw error; });
     }
     return fitSdkPromise;
   }
 
-  function buildCurrentActivity() {
-    const settings = readSettings();
-    const start = activityStart();
-    const activity = F.buildActivity({
-      points: state.points.map(([lat, lng]) => gcjToWgs(lat, lng)),
-      closed: state.closed,
-      laps: settings.laps,
-      pace: settings.pace,
-      sport: state.sport,
-      start,
-      weight: settings.weight,
-      heartRate: settings.heartRate,
-      cadence: settings.cadence,
-      altitude: settings.altitude,
-    });
+  function activityFileName(start, ext) {
+    return `lanshan-run-${dateString(start)}-${timeString(start).replace(':','')}.${ext}`;
+  }
+
+  function build(config, start) {
+    const activity = F.buildActivity({ ...config, start });
     const check = F.validateActivity(activity);
     if (!check.ok) throw new Error('运动数据自检未通过：' + check.issues[0]);
     return activity;
   }
 
-  function futureWarning(activity) {
-    if (activity.start.getTime() > Date.now() + 5 * 60 * 1000) {
-      return ' · 注意：开始时间在未来，部分平台会拒绝导入';
+  const types = { gpx: 'application/gpx+xml', tcx: 'application/vnd.garmin.tcx+xml', fit: 'application/octet-stream' };
+  async function encode(activity, format) {
+    if (format === 'gpx') return F.toGpx(activity);
+    if (format === 'tcx') return F.toTcx(activity);
+    if (activity.start.getTime() < Date.UTC(1989, 11, 31) || activity.end.getTime() >= Date.UTC(1989, 11, 31) + 0xffffffff * 1000) {
+      throw new Error('活动时间超出 FIT 支持的日期范围');
     }
-    return '';
+    const sdk = await getFitSdk();
+    return F.toFitActivity(activity, sdk).bytes;
   }
 
-  function activityFileName(activity, ext) {
-    const d = activity.start;
-    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const time = `${pad(d.getHours())}${pad(d.getMinutes())}`;
-    return `lanshan-run-${date}-${time}.${ext}`;
-  }
-
-  async function exportFormat(format, button) {
-    try {
-      if (button) button.disabled = true;
-      note(`正在生成 ${format.toUpperCase()}…`);
-      const activity = buildCurrentActivity();
-      const km = (activity.totalDistance / 1000).toFixed(2);
-      let summary = `已导出 ${format.toUpperCase()} · ${activity.samples.length} 个采样点 · ${km} km · ${duration(
-        activity.totalElapsed
-      )} · 约 ${activity.calories} kcal`;
-
-      if (format === 'gpx') {
-        save(activityFileName(activity, 'gpx'), F.toGpx(activity), 'application/gpx+xml');
-      } else if (format === 'tcx') {
-        save(activityFileName(activity, 'tcx'), F.toTcx(activity), 'application/vnd.garmin.tcx+xml');
-      } else {
-        const sdk = await getFitSdk();
-        const { bytes } = F.toFitActivity(activity, sdk);
-        save(activityFileName(activity, 'fit'), bytes, 'application/octet-stream');
-        summary = `已导出 FIT（CRC 校验通过）· ${activity.samples.length} 个采样点 · ${km} km · ${duration(
-          activity.totalElapsed
-        )} · 约 ${activity.calories} kcal`;
+  document.querySelectorAll('.export-card').forEach(button => {
+    const format = button.dataset.format;
+    button.onclick = async () => {
+      const status = $('exportStatus');
+      button.disabled = true;
+      status.textContent = '正在生成…';
+      try {
+        if (!$('activityDate').value || !$('activityTime').value) throw new Error('请填写单次活动日期和时间');
+        const start = new Date($('activityDate').value + 'T' + $('activityTime').value);
+        const activity = build(settings(), start);
+        const bytes = await encode(activity, format);
+        save(activityFileName(start, format), bytes, types[format]);
+        const future = start > new Date() ? ' · 注意开始时间在未来' : '';
+        status.textContent = `已导出 ${format.toUpperCase()} · ${kmText(activity.totalDistance)} km · ${duration(activity.totalElapsed)} · 约 ${activity.calories} kcal${future}`;
+      } catch (e) {
+        status.textContent = e.message;
+      } finally {
+        button.disabled = false;
       }
-      note(summary + futureWarning(activity));
+    };
+  });
+
+  function preview() {
+    invalidatePlan();
+    try {
+      const config = settings();
+      const format = $('batchFormat').value.toLowerCase();
+      const stats = F.measure(config);
+      if (stats.error) throw new Error(stats.error);
+      const values = ['fromDate','toDate','fromTime','toTime','batchCount'].map(id => $(id).valueAsNumber);
+      const starts = B.schedule(...values);
+      const seconds = Math.round(stats.elapsed);
+      const rows = starts.map((start, i) => ({
+        start, name: activityFileName(start, format),
+        overlap: i > 0 && start - starts[i - 1] < seconds * 1000,
+      }));
+      const sample = build(config, starts[0]);
+      const warnings = [];
+      if (starts[starts.length - 1] > new Date()) warnings.push('含未来的开始时间');
+      if (rows.some(r => r.overlap)) warnings.push('存在时间重叠，可重新随机或扩大范围');
+      $('batchStatus').textContent = warnings.join(' · ');
+      $('batchSummary').textContent = `${rows.length} 个 ${format.toUpperCase()} · ${F.SPORTS[config.sport].label} · 每次 ${kmText(sample.totalDistance)} km · ${paceText(config.pace)} · ${duration(sample.totalElapsed)}`;
+      const fragment = document.createDocumentFragment();
+      rows.forEach(({ start, name, overlap }, i) => {
+        const li = document.createElement('li');
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        const file = document.createElement('small');
+        title.textContent = dateString(start) + '  ' + timeString(start) + (overlap ? ' · 与上次重叠' : '');
+        file.textContent = name;
+        info.append(title, file);
+        const button = document.createElement('button');
+        button.textContent = '下载';
+        button.className = 'soft-btn';
+        button.setAttribute('aria-label', '下载 ' + name);
+        button.onclick = () => downloadPlan(i);
+        li.append(info, button);
+        fragment.append(li);
+      });
+      $('batchList').replaceChildren(fragment);
+      $('batchList').parentElement.scrollTop = 0;
+      plan = { config, format, rows, warnings };
+      $('previewBtn').textContent = '重新随机';
+      $('zipBtn').textContent = `打包下载 ZIP（${rows.length} 个文件）`;
+      $('preview').hidden = false;
+      $('preview').scrollIntoView({ block: 'nearest' });
     } catch (e) {
-      note(e.message || '导出失败');
-    } finally {
-      if (button) button.disabled = false;
+      $('batchStatus').textContent = e.message;
     }
   }
 
-  document.querySelectorAll('.export-card').forEach((button) => {
-    button.onclick = () => exportFormat(button.dataset.format, button);
-  });
+  async function downloadPlan(index) {
+    if (!plan || busy) return;
+    const current = plan;
+    const { rows, config, format, warnings } = current;
+    const status = $('batchStatus');
+    busy = true;
+    $('previewBtn').disabled = $('zipBtn').disabled = true;
+    $('batchList').inert = true;
+    try {
+      if (index != null) {
+        const row = rows[index];
+        status.textContent = '正在生成文件…';
+        const data = await encode(build(config, row.start), format);
+        if (current !== plan) return;
+        save(row.name, data, types[format]);
+        status.textContent = '已下载 ' + row.name;
+      } else {
+        const zip = new B.Zip();
+        for (let i = 0; i < rows.length; i++) {
+          if (current !== plan) return;
+          status.textContent = `正在打包 ${i + 1} / ${rows.length}…`;
+          await new Promise(resolve => setTimeout(resolve, 0));
+          if (current !== plan) return;
+          const row = rows[i];
+          const data = await encode(build(config, row.start), format);
+          await zip.add(row.name, data, row.start);
+        }
+        if (current !== plan) return;
+        save(`lanshan-run-${dateString(rows[0].start)}-${rows.length}-${format}.zip`, zip.finish());
+        status.textContent = `已打包 ${rows.length} 个 ${format.toUpperCase()} 文件`;
+      }
+      if (warnings.length) status.textContent += ' · ' + warnings.join(' · ');
+    } catch (e) {
+      if (current === plan) status.textContent = '导出失败：' + e.message;
+    } finally {
+      busy = false;
+      $('previewBtn').disabled = $('zipBtn').disabled = false;
+      $('batchList').inert = false;
+    }
+  }
+  $('previewBtn').onclick = preview;
+
+  $('zipBtn').onclick = () => downloadPlan();
+
 
   $('helpBtn').onclick = () => $('helpDialog').showModal();
   $('closeHelp').onclick = () => $('helpDialog').close();

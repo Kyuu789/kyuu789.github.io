@@ -72,8 +72,6 @@
       route.push({ ...route[0] });
       autoClosed = !closed; // 用户没有点“闭合”，但多圈必须闭合
     }
-    if (route.length < 3) throw new Error('路线长度不足，请多添加几个路线点');
-
     const cumulative = [0];
     for (let i = 1; i < route.length; i++) {
       cumulative.push(cumulative[i - 1] + haversine(route[i - 1], route[i]));
@@ -82,6 +80,22 @@
     if (length < 20) throw new Error('路线太短（不足 20 米），请重新绘制');
 
     return { route, cumulative, length, autoClosed, alreadyClosed };
+  }
+
+  // 界面、预览、导出共用同一条 WGS-84 路线。仅显示时对圈数取整。
+  function resolveDistance(points, closed, laps, targetKm) {
+    if (targetKm == null) {
+      const lapCount = Math.max(0.01, Math.min(100, Math.round((Number(laps) || 1) * 100) / 100));
+      const routeData = buildRoute(points, closed, lapCount);
+      return { routeData, lapCount, totalDistance: routeData.length * lapCount };
+    }
+    if (!Number.isFinite(targetKm) || targetKm < 0.1 || targetKm > 500) {
+      throw new Error('请输入 0.1 至 500 千米的目标距离');
+    }
+    const totalDistance = Math.round(targetKm * 1000);
+    let routeData = buildRoute(points, closed, 1);
+    if (!closed && totalDistance > routeData.length) routeData = buildRoute(points, false, 2);
+    return { routeData, totalDistance, lapCount: totalDistance / routeData.length };
   }
 
   /** 在路线内按距离取点（d 可超过单圈长度，会自动进入下一圈） */
@@ -140,14 +154,12 @@
       maxSamples = 20000,
     } = options || {};
 
-    const lapCount = Math.max(0.01, Math.min(100, Math.round((Number(laps) || 1) * 100) / 100));
+    const { routeData, lapCount, totalDistance } = resolveDistance(points, closed, laps, options?.targetKm);
     const paceSeconds = Number(pace);
     if (!Number.isFinite(paceSeconds) || paceSeconds <= 0) throw new Error('配速设置无效');
     if (!(start instanceof Date) || Number.isNaN(start.getTime())) throw new Error('请选择有效的活动日期和开始时间');
 
-    const routeData = buildRoute(points, closed, lapCount);
     const length = routeData.length;
-    const totalDistance = length * lapCount;
     const speed = 1000 / paceSeconds; // 米/秒
     const totalElapsed = Math.round(totalDistance / speed);
     const hr = clampNumber(heartRate, 60, 240, 145);
@@ -178,10 +190,17 @@
       const lapStart = i * length;
       const lapEnd = Math.min(totalDistance, (i + 1) * length);
       const lapDistance = lapEnd - lapStart;
-      if (lapDistance < 0.01) break;
+      if (lapDistance <= 0) break;
       const startSecond = Math.round(lapStart / speed);
       const endSecond = Math.round(lapEnd / speed);
       const lapElapsed = endSecond - startSecond;
+      // 末段不足一秒时合入前一圈，避免导出零时长圈段。
+      if (lapElapsed === 0 && lp.length) {
+        const previous = lp[lp.length - 1];
+        previous.distance += lapDistance;
+        previous.endPoint = pointAtDistance(routeData, lapEnd, totalDistance);
+        continue;
+      }
       const startPoint = pointAtDistance(routeData, lapStart, totalDistance);
       const endPoint = pointAtDistance(routeData, lapEnd, totalDistance);
       lp.push({
@@ -205,6 +224,7 @@
       laps: lp,
       lapCount,
       lapLength: length,
+      routeData,
       totalDistance,
       totalElapsed,
       speed,
@@ -221,14 +241,13 @@
   /** 只做统计，不生成采样点（用于面板实时显示） */
   function measure(options) {
     const { points, closed = false, laps = 1, pace, sport = 'running', weight = 65 } = options || {};
-    const lapCount = Math.max(0.01, Math.min(100, Math.round((Number(laps) || 1) * 100) / 100));
-    let routeData;
+    let result;
     try {
-      routeData = buildRoute(points, closed, lapCount);
+      result = resolveDistance(points, closed, laps, options?.targetKm);
     } catch (e) {
-      return { length: 0, total: 0, elapsed: 0, laps: lapCount, autoClosed: false, error: e.message };
+      return { length: 0, total: 0, elapsed: 0, laps: 0, autoClosed: false, error: e.message };
     }
-    const total = routeData.length * lapCount;
+    const { routeData, lapCount, totalDistance: total } = result;
     const elapsed = (total / 1000) * (Number(pace) || 0);
     return {
       length: routeData.length,
@@ -286,10 +305,36 @@
     );
   }
 
+  // GPX 阅读器通常按坐标重算距离。在相邻采样之间补齐拐点，避免折线被切角。
+  function gpxSamples(activity) {
+    const { routeData, samples, totalDistance, lapCount } = activity;
+    if (!routeData) return samples;
+    const { route, cumulative, length } = routeData;
+    const result = [samples[0]];
+    let index = 1;
+    for (let lap = 0; lap < lapCount; lap++) {
+      for (let i = 1; i < route.length; i++) {
+        const d = lap * length + cumulative[i];
+        if (d >= totalDistance) break;
+        while (index < samples.length && samples[index].distance <= d) {
+          result.push(samples[index++]);
+        }
+        const left = samples[index - 1];
+        const right = samples[index];
+        const ratio = (d - left.distance) / (right.distance - left.distance);
+        const time = Math.round(+left.time + ratio * (right.time - left.time));
+        if (time > +result[result.length - 1].time && time < +right.time) {
+          result.push({ ...route[i], time: new Date(time) });
+        }
+      }
+    }
+    return result.concat(samples.slice(index));
+  }
+
   function toGpx(activity, name) {
     const meta = sportMeta(activity.sport);
     const title = name || 'Lanshan Run';
-    const points = activity.samples
+    const points = gpxSamples(activity)
       .map(
         (p) =>
           `<trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"><ele>${activity.altitude}</ele><time>${p.time.toISOString()}</time>` +

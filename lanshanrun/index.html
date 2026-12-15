@@ -7,7 +7,7 @@
 <meta name="description" content="Lanshan Run：在地图上设计跑步、骑行和步行路线，并导出 GPX、TCX、FIT 活动文件。" />
 <title>Lanshan Run — Route Studio</title>
 <link rel="stylesheet" href="./assets/leaflet/leaflet.css" />
-<link rel="stylesheet" href="./src/style.css?v=19" />
+<link rel="stylesheet" href="./src/style.css?v=20" />
 </head>
 <body>
 <div class="app-shell">
@@ -19,16 +19,25 @@
     <div role="status" id="notice" class="notice">点击地图添加路线点</div>
     <section class="section route-section"><div class="section-heading"><span>01 / 路线编辑</span><span id="pointCount">0 个点</span></div>
       <div class="route-actions"><button id="undoBtn" class="soft-btn">↶ 撤销</button><button id="reverseBtn" class="soft-btn">⇄ 反向</button><button id="closeBtn" class="soft-btn">◯ 闭合</button><button id="clearBtn" class="soft-btn danger">清空</button></div>
-      <div class="stats"><div><small>总距离（km）</small><b id="totalKm">0.00</b></div><div><small>预计用时</small><b id="duration">00:00</b></div><div><small>配速</small><b id="paceLabel">6:00 <i>/km</i></b></div></div>
+      <div class="stats"><div><small>总距离（km）</small><b id="totalKm">0.00</b></div><div><small>预计用时</small><b id="duration">00:00</b></div></div>
     </section>
     <section class="section"><div class="section-heading"><span>02 / 运动设置</span><span class="live-dot">LIVE</span></div>
       <div class="sport-switch"><button class="sport active" data-sport="running"><span>↗</span> 跑步</button><button class="sport" data-sport="cycling"><span>⌁</span> 骑行</button><button class="sport" data-sport="walking"><span>⌖</span> 步行</button></div>
       <div class="form-grid">
-        <div class="metric"><div id="paceTitle">配速（分 / km）</div>
-          <div class="pace-input" role="group" aria-labelledby="paceTitle">
-            <input id="paceMin" type="number" inputmode="numeric" value="6" min="1" max="59" required aria-label="配速分钟"><span>分</span>
-            <input id="paceSec" type="number" inputmode="numeric" value="00" min="0" max="59" required aria-label="配速秒数"><span>秒</span>
+        <div class="metric pace-range">
+          <div class="pace-head">每公里配速范围<strong id="paceLabel"></strong></div>
+          <div class="pace-fields">
+            <div class="pace-input" role="group" aria-label="最快配速">
+              <input id="paceMin" type="number" inputmode="numeric" value="5" min="1" max="59" required aria-label="最快配速分钟"><span>分</span>
+              <input id="paceSec" type="number" inputmode="numeric" value="30" min="0" max="59" required aria-label="最快配速秒数"><span>秒</span>
+            </div>
+            <span>至</span>
+            <div class="pace-input" role="group" aria-label="最慢配速">
+              <input id="paceEndMin" type="number" inputmode="numeric" value="6" min="1" max="59" required aria-label="最慢配速分钟"><span>分</span>
+              <input id="paceEndSec" type="number" inputmode="numeric" value="30" min="0" max="59" required aria-label="最慢配速秒数"><span>秒</span>
+            </div>
           </div>
+          <div id="paceHint" role="status"></div>
         </div>
         <label>目标距离（km）<input id="distance" type="number" min="0.1" max="500" step="0.001" inputmode="decimal" placeholder="自动"></label>
         <div class="lap-info"><span id="lapLength">留空按路线长度计算</span><strong id="lapsValue">— 圈</strong></div>
@@ -42,7 +51,7 @@
     <section class="section batch-section">
       
       <div class="section-heading"><span>05 / 批量导出</span><span>随机安排 · ZIP</span></div>
-      <p class="batch-help">在所选日期内，按每天的时间范围随机安排开始时间。日期和时间均含起止值。</p>
+      <p class="batch-help">在所选日期和每天的时间范围内安排开始时间。每条活动独立抽取配速，下载时沿用预览结果。</p>
       <div class="date-time-grid" id="batchFields">
         <label>起始日期<input id="fromDate" type="date" required></label>
         <label>结束日期<input id="toDate" type="date" required></label>
@@ -79,13 +88,14 @@
 <dialog id="helpDialog"><button aria-label="关闭说明" class="dialog-close" id="closeHelp">×</button><div class="eyebrow">QUICK GUIDE</div><h2>画好路线，带上路。</h2>
 <p>在地图上点选至少两个点，路线长度需达到 20 米。点击「闭合」可将终点连回起点。左下角可切换高德中文详图、卫星影像和 OpenStreetMap 国际地图，路线始终以 WGS-84 保存。</p>
 <p>搜「苏州文缘体育场」可直达蓝色跑道。其他地名可通过 Photon 查询，提交后请选择匹配的城市。也可输入「纬度, 经度」，高德坐标请在前面加 GCJ02。底图更新日期不同，绘制前可用卫星图核对。</p>
-<p>直接输入每公里的分钟和秒数。目标距离留空时按当前路线长度计算，填入公里数后自动换算圈数。超过路线长度时沿直线回到起点再继续，最后不足一圈会在目标距离停下。</p>
+<p>输入每公里最快和最慢配速。单次导出时随机选取一个整秒值，批量预览时为每条活动独立抽取，两端均包含。两端填相同数值可固定配速。</p>
+<p>目标距离留空时按当前路线长度计算，填入公里数后自动换算圈数。超过路线长度时沿直线回到起点再继续，最后不足一圈会在目标距离停下。</p>
 <p>单次导出使用第 03 栏的日期和时间。批量导出使用第 05 栏的本地时间，优先分散到不同日期。预览后可单独下载，也可以按列表打包。修改路线或运动设置后需重新预览。导出的活动按设置模拟生成。</p>
 <button class="primary-btn" id="gotIt">开始绘制</button></dialog>
 <script src="./assets/leaflet/leaflet.js"></script>
 <script src="./src/formats.js?v=5"></script>
 <script src="./src/batch.js?v=1"></script>
-<script src="./src/main.js?v=36"></script>
+<script src="./src/main.js?v=37"></script>
 </body>
 </html>
 

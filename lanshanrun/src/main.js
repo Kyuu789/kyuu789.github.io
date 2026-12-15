@@ -191,9 +191,16 @@
     return h ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
   }
 
-  function paceText(secondsPerKm) {
-    return `${Math.floor(secondsPerKm / 60)}:${pad(Math.round(secondsPerKm % 60))} /km`;
+  const paceClock = seconds => `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+  const paceText = seconds => paceClock(seconds) + ' /km';
+  function paceRangeText({ pace, slowPace }) {
+    return pace === slowPace ? paceText(pace) : paceClock(pace) + '–' + paceText(slowPace);
   }
+  // 配速单位为秒/公里。仅在单次导出或生成预览时抽取，包含两个端点。
+  function pickPace({ pace, slowPace }) {
+    return pace === slowPace ? pace : pace + Math.floor(Math.random() * (slowPace - pace + 1));
+  }
+  const elapsedAt = (meters, pace) => Math.round(meters / (1000 / pace));
 
   const dateString = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const timeString = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -217,6 +224,7 @@
 
   function settings() {
     const pace = Number($('paceMin').value) * 60 + Number($('paceSec').value);
+    const slowPace = Number($('paceEndMin').value) * 60 + Number($('paceEndSec').value);
     const targetKm = $('distance').value === '' ? null : Number($('distance').value);
     const inputs = [...document.querySelectorAll('.form-grid input')];
     const invalid = inputs.find(el => !el.validity.valid || (el.id !== 'distance' && !el.value));
@@ -225,9 +233,10 @@
       if (invalid.id === 'distance') throw new Error('距离请填 0.1–500 千米，最多三位小数，或留空');
       throw new Error(invalid.parentElement.textContent.trim() + ' 请输入 ' + invalid.min + '–' + invalid.max + ' 的整数');
     }
+    if (pace > slowPace) throw new Error('配速范围填反了，请把每公里用时较短的填在左侧');
     return {
       points: state.points.slice(),
-      closed: state.closed, sport: state.sport, pace, targetKm,
+      closed: state.closed, sport: state.sport, pace, slowPace, targetKm,
       weight: Number($('weight').value), heartRate: Number($('heartRate').value),
       cadence: Number($('cadence').value), altitude: Number($('altitude').value),
     };
@@ -245,8 +254,15 @@
     const n = state.points.length;
     const valid = stats && !stats.error;
     $('totalKm').textContent = valid ? kmText(stats.total) : '0.00';
-    $('duration').textContent = valid ? duration(stats.elapsed) : '00:00';
-    $('paceLabel').textContent = config ? paceText(config.pace) : '—';
+    const minTime = valid ? elapsedAt(stats.total, config.pace) : 0;
+    const maxTime = valid ? elapsedAt(stats.total, config.slowPace) : 0;
+    $('duration').textContent = minTime === maxTime ? duration(minTime) : duration(minTime) + ' – ' + duration(maxTime);
+    $('paceLabel').textContent = config ? paceRangeText(config) : '—';
+    const paceError = error?.startsWith('配速');
+    $('paceHint').classList.toggle('error', !!paceError);
+    $('paceHint').textContent = paceError ? error : config && config.pace === config.slowPace
+      ? '当前为固定配速。修改任意一端可恢复随机。'
+      : '每条活动随机选一个配速，两端相同则固定。';
     $('lapLength').textContent = valid ? `每圈 ${kmText(stats.length)} km` : '留空按路线长度计算';
     $('lapsValue').textContent = valid ? `约 ${lapText(stats.laps)} 圈` : '— 圈';
     $('pointCount').textContent = `${n} 个点`;
@@ -302,9 +318,11 @@
     draw();
   };
   document.querySelector('.form-grid').addEventListener('input', draw);
-  $('paceSec').onblur = () => {
-    if ($('paceSec').validity.valid) $('paceSec').value = pad(Number($('paceSec').value));
-  };
+  for (const field of [$('paceSec'), $('paceEndSec')]) {
+    field.onblur = () => {
+      if (field.validity.valid) field.value = pad(Number(field.value));
+    };
+  }
   $('batchFields').addEventListener('input', invalidatePlan);
   $('batchFields').addEventListener('change', invalidatePlan);
   document.querySelectorAll('.sport').forEach(button => {
@@ -501,8 +519,8 @@
     return `lanshan-run-${dateString(start)}-${timeString(start).replace(':','')}.${ext}`;
   }
 
-  function build(config, start) {
-    const activity = F.buildActivity({ ...config, start });
+  function build(config, { start, pace }) {
+    const activity = F.buildActivity({ ...config, start, pace });
     const check = F.validateActivity(activity);
     if (!check.ok) throw new Error('运动数据自检未通过：' + check.issues[0]);
     return activity;
@@ -528,11 +546,12 @@
       try {
         if (!$('activityDate').value || !$('activityTime').value) throw new Error('请填写单次活动日期和时间');
         const start = new Date($('activityDate').value + 'T' + $('activityTime').value);
-        const activity = build(settings(), start);
+        const config = settings();
+        const activity = build(config, { start, pace: pickPace(config) });
         const bytes = await encode(activity, format);
         save(activityFileName(start, format), bytes, types[format]);
         const future = start > new Date() ? ' · 注意开始时间在未来' : '';
-        status.textContent = `已导出 ${format.toUpperCase()} · ${kmText(activity.totalDistance)} km · ${duration(activity.totalElapsed)} · 约 ${activity.calories} kcal${future}`;
+        status.textContent = `已导出 ${format.toUpperCase()} · ${kmText(activity.totalDistance)} km · ${paceText(activity.pace)} · 用时 ${duration(activity.totalElapsed)} · 约 ${activity.calories} kcal${future}`;
       } catch (e) {
         status.textContent = e.message;
       } finally {
@@ -550,26 +569,32 @@
       if (stats.error) throw new Error(stats.error);
       const values = ['fromDate','toDate','fromTime','toTime','batchCount'].map(id => $(id).valueAsNumber);
       const starts = B.schedule(...values);
-      const seconds = Math.round(stats.elapsed);
-      const rows = starts.map((start, i) => ({
-        start, name: activityFileName(start, format),
-        overlap: i > 0 && start - starts[i - 1] < seconds * 1000,
-      }));
-      const sample = build(config, starts[0]);
+      let latestEnd = -Infinity;
+      const rows = starts.map(start => {
+        const pace = pickPace(config);
+        const seconds = elapsedAt(stats.total, pace);
+        const overlap = start.getTime() < latestEnd;
+        latestEnd = Math.max(latestEnd, start.getTime() + seconds * 1000);
+        return { start, name: activityFileName(start, format), pace, seconds, overlap };
+      });
+      const sample = build(config, rows[0]);
       const warnings = [];
       if (starts[starts.length - 1] > new Date()) warnings.push('含未来的开始时间');
       if (rows.some(r => r.overlap)) warnings.push('存在时间重叠，可重新随机或扩大范围');
       $('batchStatus').textContent = warnings.join(' · ');
-      $('batchSummary').textContent = `${rows.length} 个 ${format.toUpperCase()} · ${F.SPORTS[config.sport].label} · 每次 ${kmText(sample.totalDistance)} km · ${paceText(config.pace)} · ${duration(sample.totalElapsed)}`;
+      $('batchSummary').textContent = `${rows.length} 个 ${format.toUpperCase()} · ${F.SPORTS[config.sport].label} · 每次 ${kmText(sample.totalDistance)} km · ${paceRangeText(config)}`;
       const fragment = document.createDocumentFragment();
-      rows.forEach(({ start, name, overlap }, i) => {
+      rows.forEach(({ start, name, pace, seconds, overlap }, i) => {
         const li = document.createElement('li');
         const info = document.createElement('div');
         const title = document.createElement('strong');
         const file = document.createElement('small');
-        title.textContent = dateString(start) + '  ' + timeString(start) + (overlap ? ' · 与上次重叠' : '');
+        title.textContent = dateString(start) + '  ' + timeString(start) + (overlap ? ' · 时间重叠' : '');
+        const details = document.createElement('span');
+        details.className = 'row-pace';
+        details.textContent = paceText(pace) + ' · 用时 ' + duration(seconds);
         file.textContent = name;
-        info.append(title, file);
+        info.append(title, details, file);
         const button = document.createElement('button');
         button.textContent = '下载';
         button.className = 'soft-btn';
@@ -602,7 +627,7 @@
       if (index != null) {
         const row = rows[index];
         status.textContent = '正在生成文件…';
-        const data = await encode(build(config, row.start), format);
+        const data = await encode(build(config, row), format);
         if (current !== plan) return;
         save(row.name, data, types[format]);
         status.textContent = '已下载 ' + row.name;
@@ -614,7 +639,7 @@
           await new Promise(resolve => setTimeout(resolve, 0));
           if (current !== plan) return;
           const row = rows[i];
-          const data = await encode(build(config, row.start), format);
+          const data = await encode(build(config, row), format);
           await zip.add(row.name, data, row.start);
         }
         if (current !== plan) return;

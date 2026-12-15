@@ -17,10 +17,17 @@
 .section-heading>span:last-child,.format-note {font-size:11px!important;color:#66796c}
 .soft-btn,.sport {font-size:13px;min-height:39px}
 .soft-btn:enabled:hover,.sport:hover,.soft-btn[aria-pressed=true] {color:#174d37;background:#edf4ed;border-color:#9bb3a0}
-.stats {grid-template-columns:repeat(3,minmax(0,1fr));font-variant-numeric:tabular-nums}
+.stats {grid-template-columns:32% 1fr;font-variant-numeric:tabular-nums}
 .stats small {font-size:12px;color:#617265}
 .stats b {font:600 18px/1.4 "Segoe UI",sans-serif;white-space:nowrap}
-#paceLabel {font-size:16px}
+.pace-range {grid-column:1/-1}
+.pace-head {display:flex;justify-content:space-between;align-items:baseline}
+#paceLabel {font-size:13px;color:#174d37;font-variant-numeric:tabular-nums}
+.pace-fields {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px}
+#paceHint {font-size:12px;color:#617265;line-height:1.45}
+#paceHint.error {color:#a43b25}
+#duration {white-space:normal;overflow-wrap:anywhere}
+#batchList .row-pace {display:block;color:#225d42;font-size:12px;margin-top:4px}
 .form-grid,.date-time-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .form-grid label,.metric,.date-time-grid label {display:flex;flex-direction:column;gap:7px;font-size:12px;color:#465d50;min-width:0}
 .form-grid input[type=number],.date-time-grid input,.date-time-grid select,.pace-input {
@@ -36,7 +43,7 @@
 .pace-input input::-webkit-inner-spin-button,.pace-input input::-webkit-outer-spin-button {appearance:none;margin:0}
 .pace-input:focus-within,.search-row:focus-within,.date-time-grid :is(input,select):focus {outline:2px solid #8baa94;outline-offset:1px}
 .form-grid .pace-input input:focus {background:#eff6ed}
-.lap-info {display:flex;justify-content:space-between;align-items:center;grid-column:1/-1;font-size:12px;padding:10px 12px;color:#38644d;background:#ecf3eb;border-radius:8px;margin-top:-4px}
+.lap-info {display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:12px;padding:6px 10px;color:#38644d;background:#ecf3eb;border-radius:8px}
 .lap-info strong {color:#174d37;font-size:14px}
 .export-card {padding:12px 9px}
 .export-card small {font-size:10px;color:#617568}
